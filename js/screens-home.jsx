@@ -56,7 +56,7 @@ const SOCIAL_LINKS = [
   { key: 'site', title: 'Официальный сайт', url: 'mck-ktits.ru', href: 'https://mck-ktits.ru', note: 'Новости, приёмная кампания, сведения об образовательной организации', qr: 'assets/qr/site.png' },
   { key: 'max', title: 'MAX', url: 'max.ru/id1660014523_gos', href: 'https://max.ru/id1660014523_gos', note: 'Официальный канал техникума в мессенджере MAX', qr: 'assets/qr/max.png' },
   { key: 'vk', title: 'ВКонтакте', url: 'vk.com/mck_ktits', href: 'https://vk.com/mck_ktits', note: 'Группа техникума: анонсы, фотоотчёты, жизнь колледжа', qr: 'assets/qr/vk.png' },
-  { key: 'inst', title: 'Instagram', url: 'instagram.com/ktits.ru', href: 'https://www.instagram.com/ktits.ru', note: 'Фотографии мероприятий и будней МЦК-КТИТС', qr: 'assets/qr/inst.png' },
+  { key: 'inst', title: 'Instagram', url: 'instagram.com/ktits.ru', href: 'https://www.instagram.com/ktits.ru', note: 'Фотографии мероприятий и будней МЦК-КТИТС', qr: 'assets/qr/inst.png', footnote: '*Instagram принадлежит компании Meta, признанной экстремистской организацией и запрещённой на территории РФ' },
 ];
 
 function SocialCard({ link }) {
@@ -70,6 +70,7 @@ function SocialCard({ link }) {
         <h3>{link.title}</h3>
         <p className="social-card__url"><a href={link.href}>{link.url}</a></p>
         <p className="social-card__note">{link.note}</p>
+        {link.footnote && <p className="social-card__footnote">{link.footnote}</p>}
       </div>
     </article>
   );
