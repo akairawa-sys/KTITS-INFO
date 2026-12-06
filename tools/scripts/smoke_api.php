@@ -141,6 +141,18 @@ $sessionCookie = implode('; ', $login['cookies']);
 $guestMap = apiRequest($baseUrl, 'GET', 'admin/map');
 $report('GET admin/map без сессии → 401', $guestMap['status'] === 401, responseError($guestMap));
 
+$guestSettings = apiRequest($baseUrl, 'GET', 'admin/settings');
+$report('GET admin/settings без сессии → 401', $guestSettings['status'] === 401, responseError($guestSettings));
+
+$settings = apiRequest($baseUrl, 'GET', 'admin/settings', [], null, $sessionCookie);
+$report(
+    'GET admin/settings с сессией → 200 и boolean new_year_enabled',
+    $settings['status'] === 200
+        && ($settings['json']['ok'] ?? null) === true
+        && is_bool($settings['json']['new_year_enabled'] ?? null),
+    responseError($settings)
+);
+
 $map = apiRequest($baseUrl, 'GET', 'admin/map', [], null, $sessionCookie);
 $report(
     'GET admin/map с сессией → 200 и список floors',

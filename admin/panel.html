@@ -81,6 +81,9 @@
         </button>
 
         <p class="sidebar__label">Система</p>
+        <button class="nav-item" data-section="appearance" data-role="admin">
+          <svg class="icon"><use href="#i-star"/></svg>Оформление
+        </button>
         <button class="nav-item" data-section="roles" data-role="admin">
           <svg class="icon"><use href="#i-users"/></svg>Пользователи и роли
         </button>
@@ -614,6 +617,46 @@
           </div>
         </section>
 
+        <section class="section" id="section-appearance" aria-labelledby="appearanceHeadTitle">
+          <div class="section__head">
+            <div>
+              <h2 id="appearanceHeadTitle">Оформление киоска</h2>
+              <p>Сезонное оформление для всех экранов информационного киоска.</p>
+            </div>
+            <span class="badge badge--muted" id="appearanceState">Загрузка данных…</span>
+          </div>
+
+          <div class="card">
+            <div class="card__head">
+              <div>
+                <h3>Новогодний режим</h3>
+                <p>Праздничная палитра и декоративные элементы поверх основного интерфейса</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="newYearEnabled">
+                <span class="switch__track" aria-hidden="true"></span>
+                <span>Включить оформление</span>
+              </label>
+            </div>
+            <div class="card__body">
+              <div class="hint">
+                <svg class="icon"><use href="#i-star"/></svg>
+                <span>На киоске появятся падающие снежинки, гирлянда с шарами, шапочка на логотипе, новогодние носочки и снеговики. Украшения не перехватывают нажатия и не мешают работе с картой. Анимация отключается при системной настройке уменьшения движения.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hint hint--warn">
+            <svg class="icon"><use href="#i-info"/></svg>
+            <span>После сохранения обновите страницу уже открытого киоска, чтобы применить выбранный режим.</span>
+          </div>
+          <div class="section__actions">
+            <button class="btn btn--dark" id="appearanceSave">
+              <svg class="icon"><use href="#i-check"/></svg>Сохранить оформление
+            </button>
+          </div>
+        </section>
+
         <section class="section" id="section-roles" aria-labelledby="rolesHeadTitle">
           <div class="section__head">
             <div>
@@ -975,6 +1018,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="js/admin.js?v=3"></script>
+  <script src="js/admin.js?v=4"></script>
 </body>
 </html>

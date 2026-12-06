@@ -20,6 +20,7 @@ use Ktits\Controllers\PostsController;
 use Ktits\Controllers\PracticeController;
 use Ktits\Controllers\PublicController;
 use Ktits\Controllers\ScheduleController;
+use Ktits\Controllers\SettingsController;
 use Ktits\Controllers\StaffController;
 use Ktits\Controllers\UploadController;
 use Ktits\Controllers\UsersController;
@@ -52,6 +53,9 @@ $routes = [
     'GET admin/bells' => [BellsController::class, 'get'],
     'PUT admin/bells' => [BellsController::class, 'save'],
     'PUT admin/bells/time' => [BellsController::class, 'updateTime'],
+
+    'GET admin/settings' => [SettingsController::class, 'get'],
+    'PUT admin/settings' => [SettingsController::class, 'save'],
 
     'GET admin/staff' => [StaffController::class, 'get'],
     'POST admin/staff' => [StaffController::class, 'save'],

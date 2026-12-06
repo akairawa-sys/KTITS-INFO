@@ -129,7 +129,7 @@
   // КАРКАС ПАНЕЛИ
   const SECTION_TITLES = {
     schedule: 'Расписание занятий', practice: 'Практика', bells: 'Расписание звонков', itcube: 'Расписание IT-CUBE', teachers: 'Преподаватели',
-    news: 'Новости', events: 'Афиша событий', map: 'Карта этажей', roles: 'Пользователи и роли'
+    news: 'Новости', events: 'Афиша событий', map: 'Карта этажей', appearance: 'Оформление киоска', roles: 'Пользователи и роли'
   };
   const loaders = {};
 
@@ -1591,6 +1591,31 @@
     });
   });
 
+  // ОФОРМЛЕНИЕ
+  async function loadAppearance() {
+    const data = await api('admin/settings');
+    $('#newYearEnabled').checked = data.new_year_enabled;
+    $('#appearanceState').textContent = data.new_year_enabled ? 'Новогодний режим включён' : 'Обычное оформление';
+    $('#appearanceState').className = data.new_year_enabled ? 'badge badge--ok' : 'badge badge--muted';
+  }
+
+  $('#newYearEnabled').addEventListener('change', () => {
+    $('#appearanceState').textContent = 'Есть несохранённые изменения';
+    $('#appearanceState').className = 'badge badge--warn';
+  });
+  $('#appearanceSave').addEventListener('click', async () => {
+    const button = $('#appearanceSave');
+    button.disabled = true;
+    try {
+      const data = await api('admin/settings', {
+        method: 'PUT',
+        body: { new_year_enabled: $('#newYearEnabled').checked }
+      });
+      toast(`${data.message} Обновите страницу киоска.`, 5000);
+      await loadAppearance();
+    } catch (error) { toast(error.message); } finally { button.disabled = false; }
+  });
+
   // ЗАПУСК ПАНЕЛИ
   loaders.schedule = loadGroups;
   loaders.practice = loadPractice;
@@ -1600,6 +1625,7 @@
   loaders.news = () => loadPosts('news');
   loaders.events = () => loadPosts('events');
   loaders.map = loadMap;
+  loaders.appearance = loadAppearance;
   loaders.roles = loadUsers;
 
   $('#topbarDate').textContent = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());

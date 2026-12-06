@@ -179,6 +179,7 @@ INSERT INTO `users` (`full_name`, `login`, `password_hash`, `role`) VALUES ('Р�
 INSERT INTO `settings` (`setting_key`, `setting_value`) VALUES ('schedule_semester', '1 семестр 2026–2027 учебного года');
 INSERT INTO `settings` (`setting_key`, `setting_value`) VALUES ('schedule_valid_from', 'с 01.09.2026');
 INSERT INTO `settings` (`setting_key`, `setting_value`) VALUES ('news_updated_at', '31.10.2026');
+INSERT INTO `settings` (`setting_key`, `setting_value`) VALUES ('new_year_enabled', '0');
 INSERT INTO `lessons` (`group_id`, `day_of_week`, `pair_number`, `subject`, `teacher`, `room`, `is_cancelled`) VALUES (4, 1, 1, 'Литература', 'Матвеева Е.Ю.', '202', 0);
 INSERT INTO `lessons` (`group_id`, `day_of_week`, `pair_number`, `subject`, `teacher`, `room`, `is_cancelled`) VALUES (2, 1, 1, 'Основы безопасности и защиты Родины', 'Хуснутдинова Л.Г.', '205', 0);
 INSERT INTO `lessons` (`group_id`, `day_of_week`, `pair_number`, `subject`, `teacher`, `room`, `is_cancelled`) VALUES (6, 1, 1, 'Физическая культура', 'Шакурова Л.А.\nКосолап А.Н.', 'с/з', 0);
