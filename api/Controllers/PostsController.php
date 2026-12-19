@@ -6,6 +6,7 @@ namespace Ktits\Controllers;
 use Ktits\Core\Auth;
 use Ktits\Core\Database;
 use Ktits\Core\Http;
+use Ktits\Core\NewsImages;
 use Ktits\Core\Validator;
 use PDO;
 
@@ -55,6 +56,9 @@ final class PostsController
                 'image_path' => $row['image_path'], 'description' => $kind === 'events' ? ($row['description'] ?? '') : ($row['content'] ?? ''),
             ];
             if ($kind === 'news') {
+                $images = NewsImages::fromRow($row);
+                $item['images'] = $images;
+                $item['image_path'] = $images[0] ?? '';
                 $item += ['category' => $row['category'], 'summary' => $row['summary'], 'published_at' => $row['published_at']];
             } else {
                 $item += ['summary' => $row['description'] ?? '', 'event_date' => $row['event_date'], 'event_time' => $row['event_time'] ? \substr($row['event_time'], 0, 5) : '', 'place' => $row['place'], 'room_key' => $row['room_key']];
@@ -83,12 +87,20 @@ final class PostsController
         }
         $image = Validator::clean($input['image_path'] ?? '', 255);
         if ($kind === 'news') {
+            $images = \array_key_exists('images', $input)
+                ? NewsImages::sanitizeInput($input['images'])
+                : ($image !== '' ? [$image] : []);
+            $image = \array_key_exists('images', $input) ? ($images[0] ?? '') : $image;
             $category = Validator::requireString($input, 'category', 100);
             $summary = Validator::requireString($input, 'summary', 5000);
             $content = Validator::clean($input['description'] ?? '', 10000);
             $date = Validator::date((string)($input['published_at'] ?? ''));
             $fields = 'category=?, title=?, summary=?, content=?, published_at=?, image_path=?, status=?';
             $values = [$category, $title, $summary, $content, $date, $image, $status];
+            if (NewsImages::hasColumn($this->pdo())) {
+                $fields .= ', images_json=?';
+                $values[] = NewsImages::encode($images);
+            }
         } else {
             $description = Validator::clean($input['description'] ?? ($input['summary'] ?? ''), 10000);
             $date = Validator::date((string)($input['event_date'] ?? ''));
@@ -125,6 +137,10 @@ final class PostsController
         $stmt->execute([$id]);
         if (!$stmt->rowCount()) {
             Http::error('Публикация не найдена.', 404);
+        }
+        if ($kind === 'news') {
+            $this->pdo()->prepare("INSERT INTO settings (setting_key, setting_value) VALUES ('news_updated_at', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")
+                ->execute([\date('d.m.Y')]);
         }
         Auth::log('delete', $kind, $id);
         Http::json(['ok' => true, 'message' => 'Публикация удалена.']);

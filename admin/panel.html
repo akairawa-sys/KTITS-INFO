@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/admin.css?v=3">
+  <link rel="stylesheet" href="css/admin.css?v=4">
 </head>
 <body>
   <svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -29,6 +29,8 @@
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14m0 0 6-6m-6 6-6-6"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M19 12H5m0 0 6-6m-6 6 6 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
@@ -879,8 +881,8 @@
               <span id="postCounter">0 / 10000</span>
             </div>
           </div>
-          <div class="form-field">
-            <label>Обложка <span class="label-note">jpg, png до 5 МБ</span></label>
+          <div class="form-field" id="postCoverWrap" hidden>
+            <label>Обложка <span class="label-note">jpg, png, webp до 5 МБ</span></label>
             <div class="photo-upload">
               <span class="photo-upload__preview photo-upload__preview--wide" id="postPhotoPreview">
                 <svg class="icon"><use href="#i-image"/></svg>
@@ -889,10 +891,22 @@
                 <button type="button" class="btn btn--ghost btn--sm" id="postPhotoBtn">
                   <svg class="icon"><use href="#i-upload"/></svg>Загрузить обложку
                 </button>
-                <input type="file" id="postPhoto" accept="image/*" hidden>
+                <input type="file" id="postPhoto" accept="image/jpeg,image/png,image/webp" hidden>
                 <p class="form-note" style="text-align:left;margin-top:6px">Горизонтальное изображение 16:9</p>
               </div>
             </div>
+          </div>
+          <div class="form-field" id="postGalleryWrap">
+            <label>Фотографии новости <span class="label-note">необязательно · jpg, png, webp до 5 МБ каждая · до 30 фото</span></label>
+            <div class="news-gallery" id="postGalleryList"></div>
+            <div class="news-gallery__actions">
+              <button type="button" class="btn btn--ghost btn--sm" id="postGalleryBtn">
+                <svg class="icon"><use href="#i-upload"/></svg>Добавить фотографии
+              </button>
+              <input type="file" id="postGalleryInput" accept="image/jpeg,image/png,image/webp" multiple hidden>
+              <span class="news-gallery__status" id="postGalleryStatus"></span>
+            </div>
+            <p class="form-note" style="text-align:left;margin-top:6px">Первое фото — обложка. В карточке на странице новостей фотографии листаются автоматически, а по нажатию на фото открывается полноэкранный просмотр с листанием. Удаление и порядок применяются после сохранения новости.</p>
           </div>
         </div>
         <div class="modal__foot">
@@ -1151,6 +1165,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="js/admin.js?v=4"></script>
+  <script src="js/admin.js?v=5"></script>
 </body>
 </html>

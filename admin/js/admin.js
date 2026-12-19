@@ -65,7 +65,7 @@
   });
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
-    const opened = $$('.modal-backdrop').find(modal => !modal.hidden);
+    const opened = $$('.modal-backdrop').filter(modal => !modal.hidden).pop();
     if (opened) closeModal(opened);
   });
 
@@ -754,11 +754,10 @@
     element.innerHTML = path ? `<img src="${escapeAttr(asset(path))}" alt="Выбранное изображение">` : '<svg class="icon"><use href="#i-image"/></svg>';
   }
 
-  async function uploadImage(file, preview) {
+  async function uploadImage(file) {
     if (!file) return null;
     if (file.size > 5 * 1024 * 1024) throw new Error('Размер изображения не должен превышать 5 МБ.');
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('Поддерживаются только JPG, PNG и WEBP.');
-    if (preview) preview.innerHTML = `<img src="${escapeAttr(URL.createObjectURL(file))}" alt="Загружаемое изображение">`;
     const form = new FormData(); form.append('file', file);
     const data = await api('admin/upload', { method: 'POST', body: form });
     return data.path;
@@ -827,9 +826,12 @@
   $('#teacherPhotoBtn').addEventListener('click', () => $('#teacherPhoto').click());
   $('#teacherPhoto').addEventListener('change', async event => {
     const button = $('#teacherPhotoBtn'); button.disabled = true;
-    try { const path = await uploadImage(event.target.files[0], $('#teacherPhotoPreview')); if (path) staffPhotoPath = path; toast('Фотография загружена.'); }
+    try {
+      const path = await uploadImage(event.target.files[0]);
+      if (path) { staffPhotoPath = path; photoPreview($('#teacherPhotoPreview'), staffPhotoPath); toast('Фотография загружена.'); }
+    }
     catch (error) { toast(error.message); photoPreview($('#teacherPhotoPreview'), staffPhotoPath); }
-    finally { button.disabled = false; }
+    finally { button.disabled = false; event.target.value = ''; }
   });
   $('#teacherForm').addEventListener('submit', async event => {
     event.preventDefault();
@@ -851,9 +853,13 @@
 
   // НОВОСТИ И АФИША
   const postsCache = { news: [], events: [] };
+  const MAX_NEWS_IMAGES = 30;
   let postKind = 'news';
   let editingPostId = null;
   let postImagePath = '';
+  let postImages = [];
+  let postUploading = false;
+  let postEditSession = 0;
 
   function formatDate(value, withTime = '') {
     if (!value) return '—';
@@ -867,7 +873,9 @@
   }
 
   function postThumb(item) {
-    return item.image_path ? `<img class="post-thumb" src="${escapeAttr(asset(item.image_path))}" alt="">` : '<span class="post-thumb post-thumb--empty"><svg class="icon"><use href="#i-image"/></svg></span>';
+    const thumb = item.image_path ? `<img class="post-thumb" src="${escapeAttr(asset(item.image_path))}" alt="">` : '<span class="post-thumb post-thumb--empty"><svg class="icon"><use href="#i-image"/></svg></span>';
+    const count = Array.isArray(item.images) ? item.images.length : 0;
+    return count > 1 ? `<div class="post-thumb-cell">${thumb}<span class="badge badge--accent">${count} фото</span></div>` : thumb;
   }
 
   function renderPosts(kind) {
@@ -891,13 +899,97 @@
     renderPosts(kind);
   }
 
+  function syncPostUploadUi() {
+    const button = $('#postGalleryBtn');
+    const input = $('#postGalleryInput');
+    const submit = $('#postSubmit');
+    if (button) button.disabled = postUploading;
+    if (input) input.disabled = postUploading;
+    if (submit) submit.disabled = postUploading && postKind === 'news';
+  }
+
+  function setGalleryStatus(text, isError = false) {
+    const el = $('#postGalleryStatus');
+    el.textContent = text || '';
+    el.classList.toggle('is-error', Boolean(isError && text));
+  }
+
+  function renderPostGallery() {
+    const list = $('#postGalleryList');
+    if (!postImages.length) {
+      list.innerHTML = '<div class="news-gallery__empty">Фотографий пока нет. Нажмите «Добавить фотографии» или перетащите файлы сюда — можно сразу несколько.</div>';
+    } else {
+      list.innerHTML = postImages.map((path, index) => `<div class="news-gallery__item${index === 0 ? ' is-cover' : ''}">
+        ${index === 0 ? '<span class="news-gallery__badge">Обложка</span>' : ''}
+        <span class="news-gallery__num">${index + 1}</span>
+        <img class="news-gallery__thumb" src="${escapeAttr(asset(path))}" alt="Фотография ${index + 1}" loading="lazy">
+        <div class="news-gallery__controls">
+          <button type="button" class="icon-btn" data-gallery-act="left" data-gallery-index="${index}" ${index === 0 ? 'disabled' : ''} title="Переместить раньше" aria-label="Переместить фото ${index + 1} раньше"><svg class="icon"><use href="#i-left"/></svg></button>
+          <button type="button" class="icon-btn" data-gallery-act="right" data-gallery-index="${index}" ${index === postImages.length - 1 ? 'disabled' : ''} title="Переместить позже" aria-label="Переместить фото ${index + 1} позже"><svg class="icon"><use href="#i-right"/></svg></button>
+          <button type="button" class="icon-btn" data-gallery-act="cover" data-gallery-index="${index}" ${index === 0 ? 'disabled' : ''} title="Сделать главной (обложкой)" aria-label="Сделать фото ${index + 1} главным"><svg class="icon"><use href="#i-star"/></svg></button>
+          <button type="button" class="icon-btn icon-btn--danger" data-gallery-act="remove" data-gallery-index="${index}" title="Убрать из новости" aria-label="Убрать фото ${index + 1} из новости"><svg class="icon"><use href="#i-trash"/></svg></button>
+        </div>
+      </div>`).join('');
+    }
+    syncPostUploadUi();
+  }
+
+  async function uploadGalleryFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length || postUploading || postKind !== 'news') return;
+    const remaining = MAX_NEWS_IMAGES - postImages.length;
+    if (remaining <= 0) { toast(`В одной новости можно загрузить не более ${MAX_NEWS_IMAGES} фотографий.`); return; }
+    const batch = files.slice(0, remaining);
+    const skippedCount = files.length - batch.length;
+    const session = postEditSession;
+    postUploading = true;
+    setGalleryStatus(`Загрузка 0 из ${batch.length}…`);
+    syncPostUploadUi();
+    let added = 0;
+    const errors = [];
+    try {
+      for (let i = 0; i < batch.length; i++) {
+        if (session !== postEditSession) return;
+        const file = batch[i];
+        setGalleryStatus(`Загрузка ${i + 1} из ${batch.length}…`);
+        try {
+          const path = await uploadImage(file);
+          if (session !== postEditSession) return;
+          if (path) { postImages.push(path); added++; renderPostGallery(); }
+        } catch (error) {
+          if (session !== postEditSession) return;
+          errors.push(`${file.name}: ${error.message}`);
+        }
+      }
+      if (session !== postEditSession) return;
+      const notes = [];
+      if (errors.length) notes.push('Ошибки: ' + errors.join('; '));
+      if (skippedCount > 0) notes.push(`Пропущено ${skippedCount} файлов: максимум ${MAX_NEWS_IMAGES} фото на новость.`);
+      setGalleryStatus(notes.length ? `Добавлено: ${added}.\n` + notes.join('\n') : '', Boolean(errors.length || skippedCount));
+      if (!errors.length) toast(added ? `Добавлено фотографий: ${added}.` : 'Новые фотографии не добавлены.');
+      else toast(`Добавлено: ${added}, ошибок: ${errors.length}. Подробности под кнопкой загрузки.`, 6000);
+    } finally {
+      if (session === postEditSession) {
+        postUploading = false;
+        syncPostUploadUi();
+      }
+    }
+  }
+
   function openPost(kind, item = null) {
     postKind = kind; editingPostId = item ? item.id : null; postImagePath = item ? item.image_path : '';
+    postEditSession++;
+    postUploading = false;
     const isNews = kind === 'news';
+    postImages = isNews
+      ? (item && Array.isArray(item.images) ? item.images.slice() : (item && item.image_path ? [item.image_path] : []))
+      : [];
     $('#modalPostTitle').textContent = item ? (isNews ? 'Редактировать новость' : 'Редактировать событие') : (isNews ? 'Новая новость' : 'Новое событие');
     $('#postDateLabel').textContent = isNews ? 'Дата публикации' : 'Дата события';
     $('#postCatWrap').hidden = !isNews;
     $('#postTextWrap').hidden = false;
+    $('#postCoverWrap').hidden = isNews;
+    $('#postGalleryWrap').hidden = !isNews;
     ['#postTimeWrap', '#postPlaceWrap', '#postRoomWrap'].forEach(selector => { $(selector).hidden = isNews; });
     $('#postTitle').value = item ? item.title : '';
     $('#postDate').value = item ? (isNews ? item.published_at : item.event_date) : new Date().toISOString().slice(0, 10);
@@ -912,6 +1004,9 @@
     $('#postSubmit').textContent = item ? 'Сохранить изменения' : (isNews ? 'Сохранить новость' : 'Сохранить событие');
     $('#postPhoto').value = '';
     photoPreview($('#postPhotoPreview'), postImagePath);
+    $('#postGalleryInput').value = '';
+    setGalleryStatus('');
+    renderPostGallery();
     setError($('#postTitle'), ''); setError($('#postSummary'), '');
     openModal('modalPost');
   }
@@ -936,23 +1031,59 @@
   $('#postPhotoBtn').addEventListener('click', () => $('#postPhoto').click());
   $('#postPhoto').addEventListener('change', async event => {
     const button = $('#postPhotoBtn'); button.disabled = true;
-    try { const path = await uploadImage(event.target.files[0], $('#postPhotoPreview')); if (path) postImagePath = path; toast('Обложка загружена.'); }
+    try {
+      const path = await uploadImage(event.target.files[0]);
+      if (path) { postImagePath = path; photoPreview($('#postPhotoPreview'), postImagePath); toast('Обложка загружена.'); }
+    }
     catch (error) { toast(error.message); photoPreview($('#postPhotoPreview'), postImagePath); }
-    finally { button.disabled = false; }
+    finally { button.disabled = false; event.target.value = ''; }
+  });
+  $('#postGalleryBtn').addEventListener('click', () => $('#postGalleryInput').click());
+  $('#postGalleryInput').addEventListener('change', async event => {
+    try { await uploadGalleryFiles(event.target.files); } finally { event.target.value = ''; }
+  });
+  $('#postGalleryList').addEventListener('click', event => {
+    const button = event.target.closest('[data-gallery-act]');
+    if (!button || postKind !== 'news') return;
+    const index = Number(button.dataset.galleryIndex);
+    if (!Number.isInteger(index) || index < 0 || index >= postImages.length) return;
+    const action = button.dataset.galleryAct;
+    if (action === 'left' && index > 0) [postImages[index - 1], postImages[index]] = [postImages[index], postImages[index - 1]];
+    else if (action === 'right' && index < postImages.length - 1) [postImages[index + 1], postImages[index]] = [postImages[index], postImages[index + 1]];
+    else if (action === 'cover' && index > 0) postImages.unshift(...postImages.splice(index, 1));
+    else if (action === 'remove') postImages.splice(index, 1);
+    else return;
+    renderPostGallery();
+  });
+  const galleryDrop = $('#postGalleryWrap');
+  ['dragenter', 'dragover'].forEach(type => galleryDrop.addEventListener(type, event => {
+    if (postKind !== 'news' || postUploading) return;
+    event.preventDefault();
+    $('#postGalleryList').classList.add('is-dragover');
+  }));
+  galleryDrop.addEventListener('dragleave', event => {
+    if (!galleryDrop.contains(event.relatedTarget)) $('#postGalleryList').classList.remove('is-dragover');
+  });
+  galleryDrop.addEventListener('drop', event => {
+    event.preventDefault();
+    $('#postGalleryList').classList.remove('is-dragover');
+    if (postKind !== 'news') return;
+    uploadGalleryFiles(event.dataTransfer ? event.dataTransfer.files : null);
   });
   $('#postForm').addEventListener('submit', async event => {
     event.preventDefault();
+    if (postKind === 'news' && postUploading) return toast('Дождитесь окончания загрузки фотографий.');
     const validTitle = setError($('#postTitle'), $('#postTitle').value.trim() ? '' : 'Введите заголовок');
     const validSummary = setError($('#postSummary'), $('#postSummary').value.trim().length >= 10 ? '' : 'Добавьте анонс не короче 10 символов');
     if (!validTitle || !validSummary) return;
     if (!$('#postDate').value) return toast('Укажите дату публикации.');
     if (postKind === 'news' && !$('#postCat').value.trim()) return toast('Укажите категорию новости.');
     const body = {
-      title: $('#postTitle').value.trim(), status: $('#postStatus').value, image_path: postImagePath,
+      title: $('#postTitle').value.trim(), status: $('#postStatus').value, image_path: postKind === 'news' ? (postImages[0] || '') : postImagePath,
       summary: $('#postSummary').value.trim(), description: postKind === 'news' ? $('#postText').value.trim() : ($('#postText').value.trim() || $('#postSummary').value.trim())
     };
     if (postKind === 'news') {
-      Object.assign(body, { category: $('#postCat').value.trim(), published_at: $('#postDate').value });
+      Object.assign(body, { category: $('#postCat').value.trim(), published_at: $('#postDate').value, images: postImages.slice() });
     } else {
       Object.assign(body, { event_date: $('#postDate').value, event_time: $('#postTime').value, place: $('#postPlace').value.trim(), room_key: $('#postRoom').value.trim() });
     }

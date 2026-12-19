@@ -12,11 +12,11 @@ set_error_handler(static function (int $severity, string $message, string $file,
 });
 
 spl_autoload_register(static function (string $class): void {
-    $prefix = 'Ktits\\Services\\Sync\\';
+    $prefix = 'Ktits\\';
     if (!str_starts_with($class, $prefix)) {
         return;
     }
-    $path = dirname(__DIR__, 2) . '/api/Services/Sync/' . substr($class, strlen($prefix)) . '.php';
+    $path = dirname(__DIR__, 2) . '/api/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
     if (is_file($path)) {
         require $path;
     }
@@ -24,7 +24,8 @@ spl_autoload_register(static function (string $class): void {
 
 $tests = array_merge(
     require __DIR__ . '/sync-unit-tests.php',
-    require __DIR__ . '/sync-store-tests.php'
+    require __DIR__ . '/sync-store-tests.php',
+    require __DIR__ . '/news-images-tests.php'
 );
 $failed = 0;
 $started = microtime(true);

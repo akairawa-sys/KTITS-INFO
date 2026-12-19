@@ -11,6 +11,7 @@ use Throwable;
 final class MySqlPublicationStore implements PublicationStoreInterface
 {
     private PDO $pdo;
+    private ?bool $hasNewsImagesColumn = null;
 
     public function __construct(PDO $pdo)
     {
@@ -442,6 +443,9 @@ final class MySqlPublicationStore implements PublicationStoreInterface
             if ($imagePath !== null) {
                 $sql .= ', image_path = ?';
                 $parameters[] = $imagePath;
+                if ($this->hasNewsImagesColumn()) {
+                    $sql .= ', images_json = NULL';
+                }
             }
             $sql .= ' WHERE id = ?';
             $parameters[] = $id;
@@ -517,6 +521,18 @@ final class MySqlPublicationStore implements PublicationStoreInterface
         $statement->execute([$id]);
         $value = $statement->fetchColumn();
         return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    private function hasNewsImagesColumn(): bool
+    {
+        if ($this->hasNewsImagesColumn !== null) {
+            return $this->hasNewsImagesColumn;
+        }
+        $statement = $this->pdo->prepare(
+            'SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?'
+        );
+        $statement->execute(['news', 'images_json']);
+        return $this->hasNewsImagesColumn = (bool)$statement->fetchColumn();
     }
 
     private function deleteUnlinkedLocal(string $type, int $id): void

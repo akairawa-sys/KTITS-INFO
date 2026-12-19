@@ -547,6 +547,46 @@ select.field {
 }
 .post-thumb--empty { display: flex; align-items: center; justify-content: center; color: var(--color-muted); }
 .post-thumb .icon { width: 18px; height: 18px; }
+.post-thumb-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+
+.news-gallery {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px; margin-bottom: 10px;
+  padding: 4px; border-radius: var(--radius-m);
+}
+.news-gallery.is-dragover { outline: 2px dashed var(--color-accent); outline-offset: -2px; background: var(--color-accent-soft); }
+.news-gallery__empty {
+  grid-column: 1 / -1; padding: 22px 16px; text-align: center;
+  border: 2px dashed var(--color-border); border-radius: var(--radius-m);
+  background: var(--color-panel); color: var(--color-muted); font-size: 14px;
+}
+.news-gallery__item {
+  position: relative; overflow: hidden;
+  border: 2px solid var(--color-border-light); border-radius: var(--radius-m);
+  background: var(--color-panel);
+}
+.news-gallery__item.is-cover { border-color: var(--color-accent); }
+.news-gallery__thumb { width: 100%; height: 112px; object-fit: cover; display: block; background: var(--color-subtle); }
+.news-gallery__badge {
+  position: absolute; top: 6px; left: 6px; z-index: 1;
+  padding: 3px 8px; border-radius: 999px;
+  background: var(--gradient-accent); color: var(--color-surface);
+  font-size: 11px; font-weight: 700; line-height: 1.2;
+}
+.news-gallery__num {
+  position: absolute; top: 6px; right: 6px;
+  padding: 3px 7px; border-radius: 999px;
+  background: oklch(1 0 0 / 0.9); color: var(--color-text);
+  font-size: 11px; font-weight: 700;
+}
+.news-gallery__controls {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 5px 4px; background: var(--color-surface);
+}
+.news-gallery__controls .icon-btn { width: 32px; height: 32px; }
+.news-gallery__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+.news-gallery__status { font-size: 13px; color: var(--color-muted); white-space: pre-line; }
+.news-gallery__status.is-error { color: var(--error-600); }
 
 .sync-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
 .sync-source { padding: 18px; border: 1px solid var(--color-border-light); border-radius: var(--radius-m); background: var(--color-panel); }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Ktits\Controllers;
 
 use Ktits\Core\Database;
+use Ktits\Core\NewsImages;
 use PDO;
 
 final class PublicController
@@ -72,6 +73,7 @@ final class PublicController
             $newsRows = $pdo->query("SELECT * FROM news WHERE status = 'published' ORDER BY published_at DESC, id DESC")->fetchAll();
         }
         $data['NEWS'] = \array_map(static function ($row) use ($hasExternalPosts) {
+            $images = NewsImages::fromRow($row);
             $item = [
                 'id' => (int)$row['id'],
                 'tag' => $row['category'],
@@ -79,7 +81,8 @@ final class PublicController
                 'title' => $row['title'],
                 'text' => $row['summary'],
                 'details' => $row['content'] ?? '',
-                'image' => $row['image_path'],
+                'image' => $images[0] ?? '',
+                'images' => $images,
             ];
             if ($hasExternalPosts) {
                 $item += [

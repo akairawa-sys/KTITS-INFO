@@ -85,6 +85,7 @@ CREATE TABLE `news` (
   `content` TEXT NULL,
   `published_at` DATE NOT NULL,
   `image_path` VARCHAR(255) NOT NULL DEFAULT '',
+  `images_json` JSON NULL,
   `status` ENUM('draft','published') NOT NULL DEFAULT 'draft',
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
