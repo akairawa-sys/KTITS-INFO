@@ -76,6 +76,9 @@
         <button class="nav-item" data-section="events" data-role="content">
           <svg class="icon"><use href="#i-star"/></svg>Афиша событий
         </button>
+        <button class="nav-item" data-section="sync" data-role="content">
+          <svg class="icon"><use href="#i-restore"/></svg>Синхронизация
+        </button>
         <button class="nav-item" data-section="map" data-role="content">
           <svg class="icon"><use href="#i-map"/></svg>Карта этажей
         </button>
@@ -449,6 +452,50 @@
                   </tr>
                 </thead>
                 <tbody id="eventsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="section-sync" aria-labelledby="syncHeadTitle">
+          <div class="section__head">
+            <div>
+              <h2 id="syncHeadTitle">Синхронизация</h2>
+              <p>Внешние источники публикаций и материалы, которым нужна ручная проверка перед публикацией.</p>
+            </div>
+            <div class="section__actions">
+              <button class="btn btn--ghost" id="syncRefresh"><svg class="icon"><use href="#i-restore"/></svg>Обновить</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card__head">
+              <div><h3>Источники</h3><p>Каналы, курсоры и результаты последней синхронизации</p></div>
+              <span class="badge badge--muted" id="syncState">Загрузка данных…</span>
+            </div>
+            <div class="card__body">
+              <div class="sync-sources" id="syncSources"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card__head">
+              <div><h3>Требуют проверки</h3><p>Проверьте тип, текст и сведения о событии, затем сохраните запись</p></div>
+              <span class="badge badge--muted" id="syncReviewCount">0</span>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Публикация</th>
+                    <th scope="col">Источник</th>
+                    <th scope="col">Дата</th>
+                    <th scope="col">Уверенность</th>
+                    <th scope="col">Статус</th>
+                    <th scope="col"><span class="sr-only">Действия</span></th>
+                  </tr>
+                </thead>
+                <tbody id="syncBody"></tbody>
               </table>
             </div>
           </div>
@@ -851,6 +898,92 @@
         <div class="modal__foot">
           <button type="button" class="btn btn--ghost" data-close-modal>Отмена</button>
           <button type="submit" class="btn btn--primary" id="postSubmit">Опубликовать</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modalSyncItem" hidden>
+    <div class="modal modal--wide" role="dialog" aria-modal="true" aria-labelledby="modalSyncItemTitle">
+      <div class="modal__head">
+        <h3 id="modalSyncItemTitle">Проверка импортированной записи</h3>
+        <button class="icon-btn" data-close-modal aria-label="Закрыть"><svg class="icon"><use href="#i-close"/></svg></button>
+      </div>
+      <form id="syncItemForm" novalidate>
+        <div class="modal__body">
+          <div class="sync-item-meta" id="syncItemMeta"></div>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="syncType">Тип материала</label>
+              <select class="field" id="syncType">
+                <option value="news">Новость</option>
+                <option value="event">Событие</option>
+                <option value="review_required">Требует проверки</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="syncStatus">Статус публикации</label>
+              <select class="field" id="syncStatus">
+                <option value="draft">Черновик</option>
+                <option value="published">Опубликовано</option>
+              </select>
+            </div>
+            <div class="form-field form-field--full">
+              <label for="syncTitle">Заголовок <span aria-hidden="true">*</span></label>
+              <input class="field" type="text" id="syncTitle" maxlength="255" required>
+              <span class="field-error" data-error-for="syncTitle"></span>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="syncSummary">Краткий текст / анонс</label>
+            <textarea class="field" id="syncSummary"></textarea>
+          </div>
+          <div class="form-field">
+            <label for="syncContent">Полный текст</label>
+            <textarea class="field" id="syncContent"></textarea>
+          </div>
+          <div id="syncEventFields">
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="syncEventDate">Дата начала</label>
+                <input class="field" type="date" id="syncEventDate">
+              </div>
+              <div class="form-field">
+                <label for="syncEventEndDate">Дата окончания</label>
+                <input class="field" type="date" id="syncEventEndDate">
+              </div>
+              <div class="form-field">
+                <label for="syncEventTime">Время начала</label>
+                <input class="field" type="time" id="syncEventTime">
+              </div>
+              <div class="form-field">
+                <label for="syncEventStatus">Статус события</label>
+                <select class="field" id="syncEventStatus">
+                  <option value="scheduled">Запланировано</option>
+                  <option value="postponed">Перенесено</option>
+                  <option value="cancelled">Отменено</option>
+                  <option value="completed">Завершено</option>
+                </select>
+              </div>
+              <div class="form-field form-field--full">
+                <label for="syncPlace">Место проведения</label>
+                <input class="field" type="text" id="syncPlace" maxlength="255">
+              </div>
+              <div class="form-field">
+                <label for="syncCost">Стоимость</label>
+                <input class="field" type="text" id="syncCost">
+              </div>
+              <div class="form-field">
+                <label for="syncParticipation">Условия участия</label>
+                <input class="field" type="text" id="syncParticipation">
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal__foot">
+          <button type="button" class="btn btn--ghost" id="syncReclassify">Повторно классифицировать</button>
+          <button type="button" class="btn btn--ghost" data-close-modal>Отмена</button>
+          <button type="submit" class="btn btn--primary" id="syncSubmit">Сохранить</button>
         </div>
       </form>
     </div>

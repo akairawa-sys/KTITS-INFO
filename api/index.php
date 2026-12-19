@@ -1,17 +1,7 @@
 <?php
 declare(strict_types=1);
 
-spl_autoload_register(static function (string $class): void {
-    $prefix = 'Ktits\\';
-    if (!str_starts_with($class, $prefix)) {
-        return;
-    }
-    $relative = str_replace('\\', '/', substr($class, strlen($prefix)));
-    $file = __DIR__ . '/' . $relative . '.php';
-    if (is_file($file)) {
-        require_once $file;
-    }
-});
+require __DIR__ . '/bootstrap.php';
 
 use Ktits\Controllers\AuthController;
 use Ktits\Controllers\BellsController;
@@ -22,6 +12,7 @@ use Ktits\Controllers\PublicController;
 use Ktits\Controllers\ScheduleController;
 use Ktits\Controllers\SettingsController;
 use Ktits\Controllers\StaffController;
+use Ktits\Controllers\SyncController;
 use Ktits\Controllers\UploadController;
 use Ktits\Controllers\UsersController;
 use Ktits\Core\ApiException;
@@ -71,6 +62,10 @@ $routes = [
     'POST admin/events' => [PostsController::class, 'save', ['events']],
     'PUT admin/events/item' => [PostsController::class, 'save', ['events', 'id']],
     'DELETE admin/events/item' => [PostsController::class, 'delete', ['events', 'id']],
+
+    'GET admin/sync' => [SyncController::class, 'get'],
+    'PUT admin/sync/item' => [SyncController::class, 'save', ['id']],
+    'POST admin/sync/reclassify' => [SyncController::class, 'reclassify', ['id']],
 
     'GET admin/users' => [UsersController::class, 'get'],
     'POST admin/users' => [UsersController::class, 'create'],

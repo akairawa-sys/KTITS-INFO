@@ -1,0 +1,44 @@
+[
+  {
+    "update_id": 101,
+    "channel_post": {
+      "message_id": 777,
+      "chat": {"id": -1001234567890, "username": "ktits_news", "type": "channel"},
+      "date": 1779000000,
+      "caption": "Первый вариант публикации",
+      "photo": [
+        {"file_id": "small", "width": 90, "height": 90},
+        {"file_id": "large", "width": 1280, "height": 960}
+      ],
+      "document": {"file_id": "poster", "mime_type": "image/png"}
+    }
+  },
+  {
+    "update_id": 102,
+    "edited_channel_post": {
+      "message_id": 777,
+      "chat": {"id": -1001234567890, "username": "ktits_news", "type": "channel"},
+      "date": 1779000000,
+      "edit_date": 1779000100,
+      "text": "Исправленный текст публикации"
+    }
+  },
+  {
+    "update_id": 103,
+    "channel_post": {
+      "message_id": 778,
+      "chat": {"id": -1009999999999, "username": "other_channel", "type": "channel"},
+      "date": 1779000200,
+      "text": "Чужой канал"
+    }
+  },
+  {
+    "update_id": 104,
+    "message": {
+      "message_id": 779,
+      "chat": {"id": 123, "username": "ktits_news", "type": "private"},
+      "date": 1779000300,
+      "text": "Личное сообщение"
+    }
+  }
+]

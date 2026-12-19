@@ -51,9 +51,28 @@ final class PublicController
         }
         $data['STAFF'] = $staff;
 
-        $newsRows = $pdo->query("SELECT * FROM news WHERE status = 'published' ORDER BY published_at DESC, id DESC")->fetchAll();
-        $data['NEWS'] = \array_map(static function ($row) {
-            return [
+        $tableStmt = $pdo->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?');
+        $tableStmt->execute(['external_posts']);
+        $hasExternalPosts = (bool)$tableStmt->fetchColumn();
+        $hasSyncSources = false;
+        if ($hasExternalPosts) {
+            $tableStmt->execute(['sync_sources']);
+            $hasSyncSources = (bool)$tableStmt->fetchColumn();
+        }
+
+        if ($hasExternalPosts) {
+            $sourceJoin = $hasSyncSources ? ' LEFT JOIN sync_sources ss ON ss.id = ep.source_id' : '';
+            $sourceFields = $hasSyncSources ? 'ss.name AS source_name, ss.channel_url AS source_url' : 'NULL AS source_name, NULL AS source_url';
+            $newsRows = $pdo->query(
+                "SELECT news.*, ep.original_url, ep.published_at AS external_published_at, {$sourceFields} FROM news "
+                . "LEFT JOIN external_posts ep ON ep.id = (SELECT linked.id FROM external_posts linked WHERE linked.local_type = 'news' AND linked.local_id = news.id ORDER BY linked.id ASC LIMIT 1){$sourceJoin} "
+                . "WHERE news.status = 'published' ORDER BY news.published_at DESC, news.id DESC"
+            )->fetchAll();
+        } else {
+            $newsRows = $pdo->query("SELECT * FROM news WHERE status = 'published' ORDER BY published_at DESC, id DESC")->fetchAll();
+        }
+        $data['NEWS'] = \array_map(static function ($row) use ($hasExternalPosts) {
+            $item = [
                 'id' => (int)$row['id'],
                 'tag' => $row['category'],
                 'date' => \DateTime::createFromFormat('Y-m-d', $row['published_at'])->format('d.m.Y'),
@@ -62,13 +81,23 @@ final class PublicController
                 'details' => $row['content'] ?? '',
                 'image' => $row['image_path'],
             ];
+            if ($hasExternalPosts) {
+                $item += [
+                    'source_name' => $row['source_name'],
+                    'source_url' => $row['source_url'],
+                    'original_url' => $row['original_url'],
+                    'published_at' => $row['external_published_at']
+                        ? (new \DateTime($row['external_published_at']))->format(\DateTime::ATOM)
+                        : null,
+                ];
+            }
+            return $item;
         }, $newsRows);
 
         $months = [1 => 'января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-        $eventRows = $pdo->query("SELECT * FROM events WHERE status = 'published' AND event_date >= DATE_SUB(CURDATE(), INTERVAL 7 DAY) ORDER BY event_date, event_time, id")->fetchAll();
-        $data['EVENTS'] = \array_map(static function ($row) use ($months) {
+        $mapEvent = static function ($row) use ($months, $hasExternalPosts) {
             $date = new \DateTime($row['event_date']);
-            return [
+            $item = [
                 'id' => (int)$row['id'],
                 'title' => $row['title'],
                 'description' => $row['description'] ?? '',
@@ -79,7 +108,42 @@ final class PublicController
                 'image' => $row['image_path'],
                 'room_key' => $row['room_key'],
             ];
-        }, $eventRows);
+            if ($hasExternalPosts) {
+                $item += [
+                    'source_name' => $row['source_name'],
+                    'source_url' => $row['source_url'],
+                    'original_url' => $row['original_url'],
+                    'event_end_date' => $row['event_end_date'],
+                    'event_status' => $row['event_status'],
+                    'cost' => $row['cost'],
+                    'participation' => $row['participation'],
+                    'date' => $date->format('Y-m-d'),
+                ];
+            }
+            return $item;
+        };
+        if ($hasExternalPosts) {
+            $sourceJoin = $hasSyncSources ? ' LEFT JOIN sync_sources ss ON ss.id = ep.source_id' : '';
+            $sourceFields = $hasSyncSources ? 'ss.name AS source_name, ss.channel_url AS source_url' : 'NULL AS source_name, NULL AS source_url';
+            $eventSelect = "SELECT e.*, ep.original_url, ep.event_end_date, ep.event_status, ep.cost, ep.participation, {$sourceFields} "
+                . "FROM events e LEFT JOIN external_posts ep ON ep.id = (SELECT linked.id FROM external_posts linked WHERE linked.local_type = 'events' AND linked.local_id = e.id ORDER BY linked.id ASC LIMIT 1){$sourceJoin} ";
+            $eventRows = $pdo->query(
+                $eventSelect . "WHERE e.status = 'published' "
+                . "AND (ep.id IS NULL OR ep.event_status IS NULL OR ep.event_status <> 'cancelled') "
+                . "AND COALESCE(ep.event_end_date, e.event_date) >= CURDATE() "
+                . "ORDER BY e.event_date ASC, e.event_time ASC, e.id ASC"
+            )->fetchAll();
+            $archiveRows = $pdo->query(
+                $eventSelect . "WHERE e.status = 'published' AND "
+                . "((ep.id IS NOT NULL AND ep.event_status = 'cancelled') OR COALESCE(ep.event_end_date, e.event_date) < CURDATE()) "
+                . "ORDER BY e.event_date DESC, e.event_time DESC, e.id DESC"
+            )->fetchAll();
+        } else {
+            $eventRows = $pdo->query("SELECT * FROM events WHERE status = 'published' AND event_date >= DATE_SUB(CURDATE(), INTERVAL 7 DAY) ORDER BY event_date, event_time, id")->fetchAll();
+            $archiveRows = [];
+        }
+        $data['EVENTS'] = \array_map($mapEvent, $eventRows);
+        $data['EVENTS_ARCHIVE'] = \array_map($mapEvent, $archiveRows);
 
         $floors = $pdo->query('SELECT * FROM floors ORDER BY sort_order, id')->fetchAll();
         $roomStmt = $pdo->prepare('SELECT * FROM rooms WHERE floor_id = ? ORDER BY sort_order, id');

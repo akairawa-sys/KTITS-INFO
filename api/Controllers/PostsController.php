@@ -30,9 +30,26 @@ final class PostsController
     {
         Auth::require('content');
         $kind = $this->kind($kind);
-        $order = $kind === 'news' ? 'published_at DESC, id DESC' : 'event_date DESC, id DESC';
-        $rows = $this->pdo()->query("SELECT * FROM {$kind} ORDER BY {$order}")->fetchAll();
-        Http::json(['ok' => true, 'items' => \array_map(static function ($row) use ($kind) {
+        $pdo = $this->pdo();
+        $tableStmt = $pdo->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?');
+        $tableStmt->execute(['external_posts']);
+        $hasExternalPosts = (bool)$tableStmt->fetchColumn();
+        if ($hasExternalPosts) {
+            $tableStmt->execute(['sync_sources']);
+            $hasSyncSources = (bool)$tableStmt->fetchColumn();
+            $sourceJoin = $hasSyncSources ? ' LEFT JOIN sync_sources ss ON ss.id = ep.source_id' : '';
+            $sourceFields = $hasSyncSources ? 'ss.name AS source_name, ss.channel_url AS source_url' : 'NULL AS source_name, NULL AS source_url';
+            $order = $kind === 'news' ? "{$kind}.published_at DESC, {$kind}.id DESC" : "{$kind}.event_date DESC, {$kind}.id DESC";
+            $rows = $pdo->query(
+                "SELECT {$kind}.*, ep.id AS external_post_id, ep.original_url, ep.classification_reason, {$sourceFields} "
+                . "FROM {$kind} LEFT JOIN external_posts ep ON ep.id = (SELECT linked.id FROM external_posts linked WHERE linked.local_type = '{$kind}' AND linked.local_id = {$kind}.id ORDER BY linked.id ASC LIMIT 1){$sourceJoin} "
+                . "ORDER BY {$order}"
+            )->fetchAll();
+        } else {
+            $order = $kind === 'news' ? 'published_at DESC, id DESC' : 'event_date DESC, id DESC';
+            $rows = $pdo->query("SELECT * FROM {$kind} ORDER BY {$order}")->fetchAll();
+        }
+        Http::json(['ok' => true, 'items' => \array_map(static function ($row) use ($kind, $hasExternalPosts) {
             $item = [
                 'id' => (int)$row['id'], 'title' => $row['title'], 'status' => $row['status'],
                 'image_path' => $row['image_path'], 'description' => $kind === 'events' ? ($row['description'] ?? '') : ($row['content'] ?? ''),
@@ -41,6 +58,13 @@ final class PostsController
                 $item += ['category' => $row['category'], 'summary' => $row['summary'], 'published_at' => $row['published_at']];
             } else {
                 $item += ['summary' => $row['description'] ?? '', 'event_date' => $row['event_date'], 'event_time' => $row['event_time'] ? \substr($row['event_time'], 0, 5) : '', 'place' => $row['place'], 'room_key' => $row['room_key']];
+            }
+            if ($hasExternalPosts) {
+                $item += [
+                    'source_name' => $row['source_name'], 'source_url' => $row['source_url'],
+                    'original_url' => $row['original_url'], 'classification_reason' => $row['classification_reason'],
+                    'external_post_id' => $row['external_post_id'] !== null ? (int)$row['external_post_id'] : null,
+                ];
             }
             return $item;
         }, $rows)]);

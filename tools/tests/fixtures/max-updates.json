@@ -1,0 +1,40 @@
+[
+  {
+    "update_type": "message_created",
+    "timestamp": 1779000000123,
+    "message": {
+      "recipient": {"chat_id": 555, "chat_type": "channel"},
+      "timestamp": 1779000000123,
+      "body": {
+        "mid": "mid-1",
+        "text": "Новая публикация MAX",
+        "attachments": [
+          {"type": "image", "payload": {"photo_id": 987, "url": "https://cdn.example.test/image.jpg", "mime_type": "image/jpeg"}}
+        ]
+      }
+    }
+  },
+  {
+    "update_type": "message_edited",
+    "timestamp": 1779000100000,
+    "message": {
+      "recipient": {"chat_id": 555, "chat_type": "channel"},
+      "timestamp": 1779000000123,
+      "body": {"mid": "mid-1", "text": "Исправленная публикация MAX", "attachments": []}
+    }
+  },
+  {
+    "update_type": "message_removed",
+    "timestamp": 1779000200000,
+    "chat_id": 555,
+    "message_id": "mid-2"
+  },
+  {
+    "update_type": "message_created",
+    "timestamp": 1779000300000,
+    "message": {
+      "recipient": {"chat_id": 556, "chat_type": "channel"},
+      "body": {"mid": "mid-foreign", "text": "Чужой канал"}
+    }
+  }
+]

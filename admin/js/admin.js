@@ -129,7 +129,7 @@
   // КАРКАС ПАНЕЛИ
   const SECTION_TITLES = {
     schedule: 'Расписание занятий', practice: 'Практика', bells: 'Расписание звонков', itcube: 'Расписание IT-CUBE', teachers: 'Преподаватели',
-    news: 'Новости', events: 'Афиша событий', map: 'Карта этажей', appearance: 'Оформление киоска', roles: 'Пользователи и роли'
+    news: 'Новости', events: 'Афиша событий', sync: 'Синхронизация', map: 'Карта этажей', appearance: 'Оформление киоска', roles: 'Пользователи и роли'
   };
   const loaders = {};
 
@@ -897,7 +897,7 @@
     $('#modalPostTitle').textContent = item ? (isNews ? 'Редактировать новость' : 'Редактировать событие') : (isNews ? 'Новая новость' : 'Новое событие');
     $('#postDateLabel').textContent = isNews ? 'Дата публикации' : 'Дата события';
     $('#postCatWrap').hidden = !isNews;
-    $('#postTextWrap').hidden = !isNews;
+    $('#postTextWrap').hidden = false;
     ['#postTimeWrap', '#postPlaceWrap', '#postRoomWrap'].forEach(selector => { $(selector).hidden = isNews; });
     $('#postTitle').value = item ? item.title : '';
     $('#postDate').value = item ? (isNews ? item.published_at : item.event_date) : new Date().toISOString().slice(0, 10);
@@ -907,7 +907,7 @@
     $('#postRoom').value = item && !isNews ? item.room_key : '';
     $('#postStatus').value = item ? item.status : 'published';
     $('#postSummary').value = item ? item.summary : '';
-    $('#postText').value = item && isNews ? item.description : '';
+    $('#postText').value = item ? item.description : '';
     $('#postCounter').textContent = `${$('#postText').value.length} / 10000`;
     $('#postSubmit').textContent = item ? 'Сохранить изменения' : (isNews ? 'Сохранить новость' : 'Сохранить событие');
     $('#postPhoto').value = '';
@@ -949,7 +949,7 @@
     if (postKind === 'news' && !$('#postCat').value.trim()) return toast('Укажите категорию новости.');
     const body = {
       title: $('#postTitle').value.trim(), status: $('#postStatus').value, image_path: postImagePath,
-      summary: $('#postSummary').value.trim(), description: postKind === 'news' ? $('#postText').value.trim() : ($('#postSummary').value.trim())
+      summary: $('#postSummary').value.trim(), description: postKind === 'news' ? $('#postText').value.trim() : ($('#postText').value.trim() || $('#postSummary').value.trim())
     };
     if (postKind === 'news') {
       Object.assign(body, { category: $('#postCat').value.trim(), published_at: $('#postDate').value });
@@ -961,6 +961,173 @@
       const data = await api(editingPostId ? `admin/${postKind}/item` : `admin/${postKind}`, { method: editingPostId ? 'PUT' : 'POST', query: editingPostId ? `&id=${editingPostId}` : '', body });
       closeModal($('#modalPost')); toast(data.message); await loadPosts(postKind);
     } catch (error) { toast(error.message); } finally { submit.disabled = false; }
+  });
+
+  // СИНХРОНИЗАЦИЯ
+  const SYNC_TYPE_NAMES = { news: 'Новость', event: 'Событие', review_required: 'Требует проверки' };
+  let syncItemsCache = [];
+  let editingSyncId = null;
+
+  function httpUrl(value) {
+    if (!value) return '';
+    try {
+      const url = new URL(String(value));
+      return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+    } catch { return ''; }
+  }
+
+  function externalLink(value, label) {
+    const url = httpUrl(value);
+    return url ? `<a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>` : '';
+  }
+
+  function syncDate(value) {
+    return value ? String(value).replace('T', ' ').slice(0, 16) : '—';
+  }
+
+  function renderSyncSources(sources) {
+    const container = $('#syncSources');
+    if (!sources.length) {
+      container.innerHTML = '<div class="empty"><p class="empty__title">Источники не настроены</p><p>После настройки синхронизации здесь появятся каналы и состояние их обработки.</p></div>';
+      return;
+    }
+    container.innerHTML = sources.map(source => {
+      const channel = externalLink(source.channel_url, source.channel_id || source.channel_url || 'Открыть канал');
+      const state = source.last_error
+        ? '<span class="badge badge--error">Ошибка</span>'
+        : (source.last_success_at ? '<span class="badge badge--ok">Синхронизировано</span>' : '<span class="badge badge--muted">Ожидает</span>');
+      return `<article class="sync-source">
+        <div class="sync-source__head"><div><h4>${escapeHtml(source.name || source.code || 'Источник')}</h4><p>${escapeHtml(source.platform || '—')}</p></div>${state}</div>
+        <dl class="sync-source__details">
+          <div><dt>Канал</dt><dd>${channel || escapeHtml(source.channel_id || source.channel_url || '—')}</dd></div>
+          <div><dt>Cursor</dt><dd>${escapeHtml(source.cursor || '—')}</dd></div>
+          <div><dt>Последняя синхронизация</dt><dd>${escapeHtml(syncDate(source.last_sync_at))}</dd></div>
+          <div><dt>Последний успех</dt><dd>${escapeHtml(syncDate(source.last_success_at))}</dd></div>
+          ${source.last_error ? `<div><dt>Последняя ошибка</dt><dd class="sync-source__error">${escapeHtml(source.last_error)}</dd></div>` : ''}
+        </dl>
+      </article>`;
+    }).join('');
+  }
+
+  function renderSyncItems() {
+    const body = $('#syncBody');
+    $('#syncReviewCount').textContent = String(syncItemsCache.length);
+    $('#syncReviewCount').className = syncItemsCache.length ? 'badge badge--warn' : 'badge badge--muted';
+    if (!syncItemsCache.length) {
+      body.innerHTML = '<tr><td colspan="6"><div class="empty"><p class="empty__title">Очередь проверки пуста</p><p>Все импортированные материалы классифицированы.</p></div></td></tr>';
+      return;
+    }
+    body.innerHTML = syncItemsCache.map(item => {
+      const confidence = item.confidence !== null && item.confidence !== undefined && item.confidence !== '' ? item.confidence : '—';
+      const original = externalLink(item.original_url, 'Оригинал');
+      return `<tr>
+        <td><div class="cell-main">${escapeHtml(item.title || 'Без заголовка')}</div><div class="cell-sub post-excerpt">${escapeHtml(item.summary || '')}</div><span class="badge badge--accent sync-type-badge">${escapeHtml(SYNC_TYPE_NAMES[item.material_type] || item.material_type || 'Материал')}</span></td>
+        <td><div class="cell-main">${escapeHtml(item.source_name || '—')}</div>${original ? `<div class="cell-sub">${original}</div>` : ''}</td>
+        <td>${escapeHtml(syncDate(item.event_date || item.published_at))}</td>
+        <td>${escapeHtml(confidence)}</td>
+        <td>${statusBadge(item.status)}</td>
+        <td class="cell-actions"><button class="btn btn--ghost btn--sm" data-sync-edit="${Number(item.id)}">Проверить</button></td>
+      </tr>`;
+    }).join('');
+  }
+
+  async function loadSync() {
+    $('#syncState').textContent = 'Загрузка…';
+    $('#syncState').className = 'badge badge--muted';
+    try {
+      const data = await api('admin/sync');
+      syncItemsCache = data.items || [];
+      renderSyncSources(data.sources || []);
+      renderSyncItems();
+      $('#syncState').textContent = `Источников: ${(data.sources || []).length}`;
+      $('#syncState').className = 'badge badge--ok';
+    } catch (error) {
+      $('#syncState').textContent = 'Ошибка загрузки';
+      $('#syncState').className = 'badge badge--error';
+      throw error;
+    }
+  }
+
+  function syncDuplicate(item) {
+    const duplicate = item.duplicate_of_id ?? item.duplicate;
+    if (duplicate && typeof duplicate === 'object') return duplicate.title || duplicate.id || '—';
+    return duplicate || '—';
+  }
+
+  function openSyncItem(item) {
+    if (!item) return;
+    editingSyncId = Number(item.id);
+    $('#modalSyncItemTitle').textContent = `Проверка записи №${editingSyncId}`;
+    $('#syncType').value = item.material_type || 'review_required';
+    $('#syncStatus').value = item.status || 'draft';
+    $('#syncTitle').value = item.title || '';
+    $('#syncSummary').value = item.summary || '';
+    $('#syncContent').value = item.content || '';
+    $('#syncEventDate').value = item.event_date || '';
+    $('#syncEventEndDate').value = item.event_end_date || '';
+    $('#syncEventTime').value = item.event_time ? String(item.event_time).slice(0, 5) : '';
+    $('#syncPlace').value = item.place || '';
+    $('#syncCost').value = item.cost || '';
+    $('#syncParticipation').value = item.participation || '';
+    $('#syncEventStatus').value = item.event_status || 'scheduled';
+    $('#syncEventFields').hidden = $('#syncType').value !== 'event';
+    const source = externalLink(item.source_url, item.source_name || 'Канал источника');
+    const original = externalLink(item.original_url, 'Открыть оригинал');
+    $('#syncItemMeta').innerHTML = `<dl>
+      <div><dt>Источник</dt><dd>${source || escapeHtml(item.source_name || '—')}</dd></div>
+      <div><dt>Оригинал</dt><dd>${original || '—'}</dd></div>
+      <div><dt>Уверенность</dt><dd>${escapeHtml(item.confidence ?? '—')}</dd></div>
+      <div><dt>Причина классификации</dt><dd>${escapeHtml(item.classification_reason || '—')}</dd></div>
+      <div><dt>Возможный дубликат</dt><dd>${escapeHtml(syncDuplicate(item))}</dd></div>
+    </dl>`;
+    setError($('#syncTitle'), '');
+    openModal('modalSyncItem');
+  }
+
+  $('#syncRefresh').addEventListener('click', () => loadSync().catch(error => toast(error.message)));
+  $('#syncType').addEventListener('change', () => { $('#syncEventFields').hidden = $('#syncType').value !== 'event'; });
+  $('#syncBody').addEventListener('click', event => {
+    const button = event.target.closest('[data-sync-edit]');
+    if (!button) return;
+    openSyncItem(syncItemsCache.find(item => Number(item.id) === Number(button.dataset.syncEdit)));
+  });
+
+  $('#syncItemForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!editingSyncId) return;
+    if (!setError($('#syncTitle'), $('#syncTitle').value.trim() ? '' : 'Введите заголовок')) return;
+    if ($('#syncEventDate').value && $('#syncEventEndDate').value && $('#syncEventEndDate').value < $('#syncEventDate').value) {
+      return toast('Дата окончания не может быть раньше даты начала.');
+    }
+    const body = {
+      material_type: $('#syncType').value, status: $('#syncStatus').value,
+      title: $('#syncTitle').value.trim(), summary: $('#syncSummary').value.trim(), content: $('#syncContent').value.trim(),
+      event_date: $('#syncEventDate').value || null, event_end_date: $('#syncEventEndDate').value || null,
+      event_time: $('#syncEventTime').value || null, place: $('#syncPlace').value.trim(),
+      cost: $('#syncCost').value.trim(), participation: $('#syncParticipation').value.trim(), event_status: $('#syncEventStatus').value
+    };
+    const submit = $('#syncSubmit');
+    submit.disabled = true; $('#syncReclassify').disabled = true;
+    try {
+      const data = await api('admin/sync/item', { method: 'PUT', query: `&id=${editingSyncId}`, body });
+      closeModal($('#modalSyncItem')); toast(data.message); await loadSync();
+    } catch (error) { toast(error.message, 6500); }
+    finally { submit.disabled = false; $('#syncReclassify').disabled = false; }
+  });
+
+  $('#syncReclassify').addEventListener('click', async () => {
+    if (!editingSyncId) return;
+    const button = $('#syncReclassify');
+    button.disabled = true; $('#syncSubmit').disabled = true;
+    try {
+      const data = await api('admin/sync/reclassify', { method: 'POST', query: `&id=${editingSyncId}` });
+      toast(data.message);
+      await loadSync();
+      const item = data.item || syncItemsCache.find(row => Number(row.id) === editingSyncId);
+      if (item && item.material_type === 'review_required') openSyncItem(item);
+      else closeModal($('#modalSyncItem'));
+    } catch (error) { toast(error.message, 6500); }
+    finally { button.disabled = false; $('#syncSubmit').disabled = false; }
   });
 
   // КАРТА ЭТАЖЕЙ
@@ -1624,6 +1791,7 @@
   loaders.teachers = loadStaff;
   loaders.news = () => loadPosts('news');
   loaders.events = () => loadPosts('events');
+  loaders.sync = loadSync;
   loaders.map = loadMap;
   loaders.appearance = loadAppearance;
   loaders.roles = loadUsers;

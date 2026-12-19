@@ -1,3 +1,6 @@
 node_modules/
 tools/node/
+.env
 api/storage/login_attempts.json
+api/storage/sync.lock
+api/storage/sync.log

@@ -1,6 +1,48 @@
 import { useState, useContext, Icon, UIContext, DataContext, useParams } from './core.jsx';
 import { PageHeading } from './screens-home.jsx';
 
+const EVENT_STATUS_LABELS = {
+  scheduled: 'Запланировано',
+  postponed: 'Перенесено',
+  cancelled: 'Отменено',
+  completed: 'Завершено',
+};
+
+function sourceUrl(...values) {
+  for (const value of values) {
+    if (!value) continue;
+    try {
+      const url = new URL(value);
+      if (url.protocol === 'http:' || url.protocol === 'https:') return url.href;
+    } catch {}
+  }
+  return '';
+}
+
+function SourceLink({ item }) {
+  const url = sourceUrl(item.original_url, item.source_url);
+  return url ? <a className="source-link" href={url} target="_blank" rel="noopener noreferrer">Источник</a> : null;
+}
+
+function SourceDetails({ item }) {
+  const url = sourceUrl(item.original_url, item.source_url);
+  if (!item.source_name && !url) return null;
+  return (
+    <div className="dialog-source">
+      {item.source_name ? <span>{item.source_name}</span> : null}
+      <SourceLink item={item} />
+    </div>
+  );
+}
+
+function eventDateRange(event) {
+  const start = `${event.d} ${event.m}`;
+  if (!event.event_end_date || event.event_end_date === event.date) return start;
+  const end = new Date(`${event.event_end_date}T12:00:00`);
+  if (Number.isNaN(end.getTime())) return start;
+  return `${start} — ${new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' }).format(end)}`;
+}
+
 function PostDialog({ metaTag, metaTime, title, children, onClose }) {
   return (
     <div className="dialog-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -10,7 +52,7 @@ function PostDialog({ metaTag, metaTime, title, children, onClose }) {
         </button>
         <div className="dialog-meta">
           <span className="dialog-tag">{metaTag}</span>
-          <time>{metaTime}</time>
+          {metaTime ? <time>{metaTime}</time> : null}
         </div>
         <h2 id="dialogTitle">{title}</h2>
         {children}
@@ -32,6 +74,7 @@ function NewsCard({ item, onOpen }) {
         <h3>{item.title}</h3>
         <p>{item.text}</p>
         <button className="news-card__open" onClick={() => onOpen(item.id)}>Читать подробнее <Icon name="chevron" /></button>
+        <SourceLink item={item} />
       </div>
     </article>
   );
@@ -71,6 +114,7 @@ export function NewsScreen() {
         <PostDialog metaTag={active.tag} metaTime={active.date} title={active.title} onClose={close}>
           <p className="dialog-text">{active.text}</p>
           {active.details ? <p className="dialog-text">{active.details}</p> : null}
+          <SourceDetails item={active} />
         </PostDialog>
       )}
     </section>
@@ -89,12 +133,17 @@ function EventCard({ event, onOpen }) {
       </svg>
       <div>
         <h3>{event.title}</h3>
-        <div className="event-card__details">
-          <span><Icon name="pin" />{event.place}</span>
-          <span><Icon name="clock" />{event.time}</span>
-        </div>
+        {(event.place || event.time) ? (
+          <div className="event-card__details">
+            {event.place ? <span><Icon name="pin" />{event.place}</span> : null}
+            {event.time ? <span><Icon name="clock" />{event.time}</span> : null}
+          </div>
+        ) : null}
       </div>
-      <button className="btn btn--ghost" onClick={() => onOpen(event.id)}>Подробнее</button>
+      <div className="event-card__actions">
+        <SourceLink item={event} />
+        <button className="btn btn--ghost" onClick={() => onOpen(event.id)}>Подробнее</button>
+      </div>
     </article>
   );
 }
@@ -103,8 +152,12 @@ export function EventsScreen() {
   const data = useContext(DataContext);
   const { navigate, toast } = useContext(UIContext);
   const params = useParams();
+  const [view, setView] = useState('upcoming');
+  const upcoming = data.EVENTS || [];
+  const archive = data.EVENTS_ARCHIVE || [];
+  const items = view === 'archive' ? archive : upcoming;
   const activeId = params.id ? Number(params.id) : null;
-  const active = data.EVENTS.find(event => event.id === activeId) || null;
+  const active = upcoming.find(event => event.id === activeId) || archive.find(event => event.id === activeId) || null;
   const close = () => navigate('/events');
   const showOnMap = (event) => {
     const room = event.room_key;
@@ -119,24 +172,33 @@ export function EventsScreen() {
   return (
     <section className="screen screen--page screen--events" aria-labelledby="eventsTitle">
       <PageHeading title="Афиша событий" sub="Официальные анонсы, даты и места проведения" />
-      {data.EVENTS.length ? (
+      <div className="chips" aria-label="Период афиши">
+        <button className={`chip${view === 'upcoming' ? ' is-on' : ''}`} aria-pressed={view === 'upcoming'} onClick={() => setView('upcoming')}>Предстоящие</button>
+        <button className={`chip${view === 'archive' ? ' is-on' : ''}`} aria-pressed={view === 'archive'} onClick={() => setView('archive')}>Архив</button>
+      </div>
+      {items.length ? (
         <div className="events-list">
-          {data.EVENTS.map((event, index) => (
+          {items.map((event, index) => (
             <EventCard key={event.id !== undefined ? event.id : index} event={event} onOpen={(id) => navigate(`/events/${id}`)} />
           ))}
         </div>
       ) : (
         <div className="events-empty">
           <Icon name="calendar" className="events-empty__icon" />
-          <h3>Будущих мероприятий пока нет</h3>
-          <p>Новые анонсы с датой проведения появятся здесь после следующего обновления данных администратором.</p>
+          <h3>{view === 'archive' ? 'Архив мероприятий пока пуст' : 'Будущих мероприятий пока нет'}</h3>
+          <p>{view === 'archive' ? 'Прошедшие и отменённые мероприятия появятся здесь.' : 'Новые анонсы с датой проведения появятся здесь после следующего обновления данных администратором.'}</p>
         </div>
       )}
       {active && (
-        <PostDialog metaTag={`${active.d} ${active.m}`} metaTime={active.time} title={active.title} onClose={close}>
-          <p className="dialog-text">
-            {active.description || `Мероприятие пройдёт в МЦК-КТИТС. Время начала — ${active.time}. Для участия уточните подробности у преподавателя или в учебной части.`}
-          </p>
+        <PostDialog metaTag={eventDateRange(active)} metaTime={active.time} title={active.title} onClose={close}>
+          {active.description ? <p className="dialog-text">{active.description}</p> : null}
+          <div className="event-dialog__details">
+            {active.place ? <p><strong>Место:</strong> {active.place}</p> : null}
+            {active.cost ? <p><strong>Стоимость:</strong> {active.cost}</p> : null}
+            {active.participation ? <p><strong>Участие:</strong> {active.participation}</p> : null}
+            {active.event_status ? <p><strong>Статус:</strong> {EVENT_STATUS_LABELS[active.event_status] || active.event_status}</p> : null}
+          </div>
+          <SourceDetails item={active} />
           <button className="btn btn--primary" onClick={() => showOnMap(active)}>Показать место на карте</button>
         </PostDialog>
       )}

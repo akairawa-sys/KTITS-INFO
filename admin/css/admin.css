@@ -548,6 +548,25 @@ select.field {
 .post-thumb--empty { display: flex; align-items: center; justify-content: center; color: var(--color-muted); }
 .post-thumb .icon { width: 18px; height: 18px; }
 
+.sync-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+.sync-source { padding: 18px; border: 1px solid var(--color-border-light); border-radius: var(--radius-m); background: var(--color-panel); }
+.sync-source__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sync-source__head h4 { font-size: 16px; }
+.sync-source__head p { margin-top: 3px; color: var(--color-muted); font-size: 13px; }
+.sync-source__details { display: grid; gap: 10px; margin: 16px 0 0; }
+.sync-source__details > div { display: grid; grid-template-columns: minmax(105px, .8fr) minmax(0, 1.2fr); gap: 10px; }
+.sync-source dt { color: var(--color-muted); font-size: 12px; }
+.sync-source dd { margin: 0; overflow-wrap: anywhere; font-size: 13px; }
+.sync-source__error { color: var(--error-600); }
+.sync-type-badge { margin-top: 8px; }
+
+.sync-item-meta { margin-bottom: 20px; padding: 16px 18px; border-radius: var(--radius-m); background: var(--color-panel); }
+.sync-item-meta dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; margin: 0; }
+.sync-item-meta dl > div:nth-child(n+4) { grid-column: 1 / -1; }
+.sync-item-meta dt { color: var(--color-muted); font-size: 12px; font-weight: 700; }
+.sync-item-meta dd { margin: 3px 0 0; overflow-wrap: anywhere; font-size: 14px; }
+#modalSyncItem .modal__foot { flex-wrap: wrap; }
+
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 60;
   background: oklch(0.25 0.05 256 / .55);
@@ -700,6 +719,9 @@ select.field {
   .staff-grid { grid-template-columns: 1fr; }
   .staff-card { padding: 14px; }
   .staff-card__photo { width: 56px; height: 56px; }
+  .sync-sources, .sync-item-meta dl { grid-template-columns: 1fr; }
+  .sync-item-meta dl > div:nth-child(n+4) { grid-column: auto; }
+  .sync-source__details > div { grid-template-columns: 1fr; gap: 2px; }
   .form-grid { grid-template-columns: 1fr; }
   .form-grid .form-field--full { grid-column: auto; }
   .modal-backdrop { padding: 12px; }
