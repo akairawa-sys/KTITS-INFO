@@ -9,15 +9,19 @@ import { MapScreen } from './screens-map.jsx';
 import { NewsScreen, EventsScreen } from './screens-content.jsx';
 import { ScheduleScreen } from './screens-schedule.jsx';
 import { StaffScreen } from './screens-staff.jsx';
+import { NewYearDecor, SantaHat } from './new-year.jsx';
 
-function KioskHeader({ now, data }) {
+function KioskHeader({ now, data, enabled }) {
   const days = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
   const months = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
   const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   return (
     <header className="kiosk-header">
       <div className="brand" aria-label="КТИТС-ИНФО">
-        <img src="assets/logo.png" alt="Логотип МЦК-КТИТС" className="brand__logo" />
+        <div className="brand__logo-wrap">
+          <img src="assets/logo.png" alt="Логотип МЦК-КТИТС" className="brand__logo" />
+          {enabled && <SantaHat />}
+        </div>
         <span className="brand__name">КТИТС-ИНФО</span>
       </div>
       <div className="header-status">
@@ -189,14 +193,16 @@ function App() {
   if (error && !data) return <LoadingScreen error={error} onRetry={load} />;
 
   const fullScreens = route.name === 'map' || route.name === 'teachers';
+  const enabled = data.META?.new_year_enabled === '1';
 
   return (
     <DataContext.Provider value={data}>
       <UIContext.Provider value={ui}>
         <RouteContext.Provider value={routeValue}>
           <div className="stage">
-            <div className="kiosk" id="kiosk" ref={kioskRef}>
-              {!fullScreens && <KioskHeader now={now} data={data} />}
+            <div className="kiosk" id="kiosk" ref={kioskRef} data-theme={enabled ? 'new-year' : undefined}>
+              <NewYearDecor enabled={enabled} />
+              {!fullScreens && <KioskHeader now={now} data={data} enabled={enabled} />}
               <main className={fullScreens ? 'screens screens--full' : 'screens'}>
                 {route.name === 'home' && <HomeScreen />}
                 {route.name === 'map' && <MapScreen />}

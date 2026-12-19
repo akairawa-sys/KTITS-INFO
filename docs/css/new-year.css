@@ -1,0 +1,323 @@
+.kiosk[data-theme="new-year"] {
+  --color-accent: oklch(0.51 0.17 252);
+  --color-accent-hover: oklch(0.44 0.17 252);
+  --color-accent-soft: oklch(0.955 0.03 232);
+  --color-border: oklch(0.85 0.035 235);
+  --color-border-light: oklch(0.92 0.025 232);
+  --gradient-accent: linear-gradient(135deg, oklch(0.55 0.17 244) 0%, oklch(0.46 0.18 267) 100%);
+  --gradient-hero: radial-gradient(110% 100% at 88% 0%, oklch(0.97 0.025 220) 0%, oklch(0.95 0.035 250) 48%, oklch(0.925 0.045 265) 100%);
+}
+
+.kiosk[data-theme="new-year"] .kiosk-header {
+  background: linear-gradient(180deg, oklch(0.96 0.025 235) 0%, var(--color-surface) 72%);
+  border-bottom-color: oklch(0.87 0.045 235);
+}
+
+.brand__logo-wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.santa-hat {
+  position: absolute;
+  z-index: 2;
+  top: -25%;
+  right: -12%;
+  width: 82%;
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 4px oklch(0.25 0.06 250 / 0.22));
+  transform: rotate(12deg);
+  transform-origin: 50% 80%;
+  animation: new-year-hat-bob 4.5s ease-in-out infinite;
+}
+
+.new-year-decor {
+  --snow-fall: 2020px;
+  --snow-scale: 1;
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.new-year-decor *,
+.new-year-decor *::before,
+.new-year-decor *::after {
+  pointer-events: none;
+}
+
+.new-year-snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.new-year-snowflake {
+  position: absolute;
+  top: -50px;
+  left: var(--snow-x);
+  width: calc(var(--snow-size) * var(--snow-scale));
+  height: calc(var(--snow-size) * var(--snow-scale));
+  fill: none;
+  stroke: oklch(0.65 0.12 235);
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 1px oklch(1 0 0 / 0.95));
+  will-change: transform;
+  animation: new-year-snowfall var(--snow-duration) linear infinite;
+  animation-delay: var(--snow-delay);
+}
+
+.new-year-garland {
+  position: absolute;
+  top: -26px;
+  left: 50%;
+  width: 420px;
+  height: auto;
+  overflow: visible;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 5px 5px oklch(0.22 0.08 220 / 0.2));
+}
+
+.new-year-light {
+  filter: drop-shadow(0 0 6px currentColor);
+  animation: new-year-light-glow 2.8s ease-in-out infinite;
+  animation-delay: var(--light-delay);
+}
+
+.new-year-ornament {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: new-year-ornament-sway 4.2s ease-in-out infinite alternate;
+  animation-delay: var(--ornament-delay);
+}
+
+.new-year-corner {
+  position: absolute;
+  bottom: 2px;
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  width: max-content;
+  filter: drop-shadow(0 5px 5px oklch(0.28 0.07 245 / 0.16));
+}
+
+.new-year-corner--left {
+  left: 0;
+  transform: translateX(-12px);
+}
+
+.new-year-corner--right {
+  right: 0;
+  transform: translateX(12px);
+}
+
+.new-year-snowman {
+  width: 116px;
+  height: auto;
+  flex: 0 0 auto;
+}
+
+.new-year-stocking {
+  width: 58px;
+  height: auto;
+  flex: 0 0 auto;
+  margin-bottom: 7px;
+}
+
+.new-year-stocking--left {
+  margin-right: -8px;
+  transform: rotate(-9deg);
+  transform-origin: 50% 100%;
+}
+
+.new-year-stocking--right {
+  margin-left: -8px;
+  transform: rotate(9deg) scaleX(-1);
+  transform-origin: 50% 100%;
+}
+
+.new-year-corner--right .new-year-snowman {
+  transform: scaleX(-1);
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+.kiosk[data-layout="portrait"] .new-year-decor {
+  --snow-fall: 2020px;
+  --snow-scale: 1;
+}
+
+.kiosk[data-layout="portrait"] .new-year-snowman {
+  width: 90px;
+}
+
+.kiosk[data-layout="portrait"] .new-year-stocking {
+  width: 45px;
+}
+
+.kiosk[data-layout="portrait"] .new-year-corner--left {
+  transform: translateX(-28px);
+}
+
+.kiosk[data-layout="portrait"] .new-year-corner--right {
+  transform: translateX(28px);
+}
+
+.new-year-corner--right .new-year-snowman__scarf {
+  fill: #19705b;
+}
+
+.kiosk[data-layout="desktop"] .new-year-decor {
+  --snow-fall: 1180px;
+  --snow-scale: 0.9;
+}
+
+.kiosk[data-layout="desktop"] .new-year-garland {
+  top: -22px;
+  width: 450px;
+}
+
+.kiosk[data-layout="desktop"] .new-year-snowman {
+  width: 96px;
+}
+
+.kiosk[data-layout="desktop"] .new-year-stocking {
+  width: 49px;
+}
+
+.kiosk[data-layout="desktop"] .new-year-corner--right {
+  bottom: 38px;
+}
+
+.kiosk[data-layout="tablet"] .new-year-decor {
+  --snow-fall: 900px;
+  --snow-scale: 0.78;
+}
+
+.kiosk[data-layout="tablet"] .new-year-garland {
+  top: -19px;
+  width: 310px;
+}
+
+.kiosk[data-layout="tablet"] .new-year-snowman {
+  width: 76px;
+}
+
+.kiosk[data-layout="tablet"] .new-year-stocking {
+  width: 39px;
+  margin-bottom: 4px;
+}
+
+.kiosk[data-layout="tablet"] .new-year-corner--left {
+  transform: translateX(-9px);
+}
+
+.kiosk[data-layout="tablet"] .new-year-corner--right {
+  transform: translateX(9px);
+}
+
+.kiosk[data-layout="phone"] .new-year-decor {
+  --snow-fall: 940px;
+  --snow-scale: 0.68;
+}
+
+.kiosk[data-layout="phone"] .new-year-garland {
+  top: -11px;
+  width: 190px;
+}
+
+.kiosk[data-layout="phone"] .new-year-corner {
+  bottom: 1px;
+}
+
+.kiosk[data-layout="phone"] .new-year-snowman {
+  width: 62px;
+}
+
+.kiosk[data-layout="phone"] .new-year-stocking {
+  width: 32px;
+  margin-bottom: 3px;
+}
+
+.kiosk[data-layout="phone"] .new-year-stocking--left {
+  margin-right: -5px;
+}
+
+.kiosk[data-layout="phone"] .new-year-stocking--right {
+  margin-left: -5px;
+}
+
+.kiosk[data-layout="phone"] .new-year-corner--left {
+  transform: translateX(-6px);
+}
+
+.kiosk[data-layout="phone"] .new-year-corner--right {
+  transform: translateX(6px);
+}
+
+@keyframes new-year-snowfall {
+  0% {
+    transform: translate3d(0, -60px, 0) rotate(var(--snow-rotate));
+  }
+
+  50% {
+    transform: translate3d(var(--snow-drift), calc(var(--snow-fall) * 0.5), 0) rotate(calc(var(--snow-rotate) + 180deg));
+  }
+
+  100% {
+    transform: translate3d(0, var(--snow-fall), 0) rotate(calc(var(--snow-rotate) + 360deg));
+  }
+}
+
+@keyframes new-year-light-glow {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes new-year-ornament-sway {
+  from {
+    transform: rotate(-2.5deg);
+  }
+
+  to {
+    transform: rotate(2.5deg);
+  }
+}
+
+@keyframes new-year-hat-bob {
+  0%,
+  100% {
+    transform: rotate(12deg) translateY(0);
+  }
+
+  50% {
+    transform: rotate(10deg) translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .new-year-decor *,
+  .new-year-decor *::before,
+  .new-year-decor *::after,
+  .santa-hat {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .new-year-snowflake {
+    top: var(--snow-rest);
+    transform: rotate(var(--snow-rotate));
+    will-change: auto;
+  }
+}

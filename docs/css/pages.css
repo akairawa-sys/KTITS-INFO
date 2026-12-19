@@ -422,6 +422,7 @@ button.room-link:hover { border-color: var(--color-accent); background: var(--co
 .event-card__details span { display: inline-flex; align-items: center; gap: 8px; }
 .event-card__details .icon { width: 23px; height: 23px; }
 .event-card .btn { min-height: 66px; padding: 0 20px; font-size: 23px; }
+.screen--events .chips { margin: 8px 0 26px; }
 
 .social-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; margin-top: 14px; }
 .social-card {
