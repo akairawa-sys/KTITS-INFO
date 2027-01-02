@@ -1,3 +1,4 @@
+import { terminal } from './terminal.js';
 import { useContext, Icon, UIContext, DataContext, toMin } from './core.jsx';
 
 export function PageHeading({ title, sub }) {
@@ -39,7 +40,7 @@ export function HomeScreen() {
         <p>ГАПОУ «Международный центр компетенций —<br />Казанский техникум информационных технологий и связи»</p>
       </div>
       <nav className="home-tiles" aria-label="Разделы информационного киоска">
-        <Tile icon="map" title="Карта техникума" sub="Найти аудиторию и построить маршрут" accent wide onClick={() => navigate('/map')} />
+        <Tile icon="map" title="Карта техникума" sub={terminal.origin ? "Вы здесь · " + terminal.origin.label : "Найти аудиторию и построить маршрут"} accent wide onClick={() => navigate('/map')} />
         <Tile icon="calendar" title="Расписание занятий" sub="1–4 курс · группы · аудитории" onClick={() => navigate('/schedule/group')} />
         <Tile icon="alarm" title="Расписание звонков" sub="время пар и перемен" onClick={() => navigate('/bells')} />
         <Tile icon="teacher" title="Преподаватели" sub="состав · руководство · отделения" onClick={() => navigate('/teachers/teachers')} />
@@ -47,7 +48,7 @@ export function HomeScreen() {
         <Tile icon="star" title="Афиша событий" sub="мероприятия и даты" onClick={() => navigate('/events')} />
         <Tile icon="share" title="Социальные сети" sub="QR-коды каналов техникума" onClick={() => navigate('/social')} />
       </nav>
-      <a className="admin-link" href="admin/index.html">Вход для администратора</a>
+      {!terminal.id && <a className="admin-link" href="admin/index.html">Вход для администратора</a>}
     </section>
   );
 }

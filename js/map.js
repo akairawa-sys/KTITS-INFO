@@ -201,6 +201,7 @@
     [['lk1', 'stairs', 'stairs-w'], ['lk2', 'stairs', 'stairs-e'], ['lk3', 'stairs', 'stairs-e']],
     [['uk1', 'passage', 'pass-lk'], ['lk1s', 'passage', 'pass-uk'], ['lk1', 'passage', 'pass-uk']]
   ];
+  let reverse = false;
   let origin;
   let graphCache;
   function routeGraph() {
@@ -422,6 +423,15 @@
     });
 
     if (depth) projectFloor(layers, roomsForPlan(key));
+    if (reverse) {
+      for (const layer of Object.values(layers)) {
+        layer.setAttribute('transform', 'rotate(180 620 360) ' + (layer.getAttribute('transform') || ''));
+      }
+      [...layers.labels.children].forEach((label, index) => {
+        const center = roomCenter(roomsForPlan(key)[index]);
+        label.setAttribute('transform', `rotate(180 ${center.x} ${center.y})`);
+      });
+    }
     if (resetView && !reduced() && quality === 'high') {
       svg.getAnimations().forEach(animation => animation.cancel());
       svg.animate([{ opacity: 0.45, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 230);
@@ -432,6 +442,7 @@
       if (point) {
         layers.overlay.appendChild(svgEl('circle', { cx: point.x, cy: point.y, r: 14, class: 'plan-you' }));
         const label = svgEl('text', { x: point.x, y: point.y + 37, class: 'plan-you-label' });
+        if (reverse) label.setAttribute('transform', `rotate(180 ${point.x} ${point.y+37})`);
         label.textContent = 'ВЫ ЗДЕСЬ';
         layers.overlay.appendChild(label);
       }
@@ -575,6 +586,7 @@
     const listen = (element, type, fn, options) =>
       element.addEventListener(type, fn, { ...options, signal: listeners.signal });
     root = options.root;
+    reverse = Boolean(options.reverse);
     origin = options.origin || { plan: 'uk1', kind: 'entrance', key: 'entrance', label: 'Главный вход' };
     currentPlan = origin.plan;
     for (const event of ['pointerdown', 'keydown', 'wheel']) listen(root, event, stopTour, { capture: true });

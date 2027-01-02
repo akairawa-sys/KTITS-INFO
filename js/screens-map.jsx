@@ -1,5 +1,7 @@
 import { useContext, useEffect, useRef, Icon, DataContext, UIContext } from './core.jsx';
 
+import { terminal, quality } from './terminal.js';
+
 export function MapScreen() {
   const data = useContext(DataContext);
   const { navigate, toast } = useContext(UIContext);
@@ -8,6 +10,9 @@ export function MapScreen() {
   useEffect(() => {
     window.KioskMap.init({
       root: rootRef.current,
+      quality,
+      reverse: terminal.reverse,
+      origin: terminal.origin,
       floorPlans: data.FLOOR_PLANS,
       onNavigate: () => navigate('/map'),
       onToast: toast

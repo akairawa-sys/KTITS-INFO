@@ -1,3 +1,4 @@
+import { terminal, quality } from './terminal.js';
 import ReactDOM from 'react-dom/client';
 import {
   useState, useEffect, useRef, useCallback, useMemo,
@@ -88,6 +89,17 @@ function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!terminal.id) return;
+    const enter = () => {
+      if (document.fullscreenEnabled && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    };
+    document.addEventListener('click', enter, { once: true });
+    return () => document.removeEventListener('click', enter);
+  }, []);
+
   const navigate = useCallback((path) => {
     const hash = `#${path}`;
     if (window.location.hash === hash) {
@@ -145,7 +157,7 @@ function App() {
     clearInterval(countdownTimer.current);
   }, []);
   const startCountdown = useCallback(() => {
-    if (parseRoute(window.location.hash).name === 'home') return;
+    if (parseRoute(window.location.hash).name === 'home' && !document.querySelector('.dialog-overlay')) return;
     let count = 10;
     setIdle({ visible: true, count });
     countdownTimer.current = setInterval(() => {
@@ -162,7 +174,7 @@ function App() {
   const resetIdle = useCallback(() => {
     clearTimeout(idleTimer.current);
     hideIdle();
-    idleTimer.current = setTimeout(startCountdown, 90000);
+    idleTimer.current = setTimeout(startCountdown, Math.max(15, terminal.idleSeconds || 90) * 1000);
   }, [hideIdle, startCountdown]);
   useEffect(() => {
     ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(type => {
@@ -198,14 +210,14 @@ function App() {
   if (error && !data) return <LoadingScreen error={error} onRetry={load} />;
 
   const fullScreens = route.name === 'map' || route.name === 'teachers';
-  const enabled = data.META?.new_year_enabled === '1';
+  const enabled = terminal.seasonal && data.META?.new_year_enabled === '1';
 
   return (
     <DataContext.Provider value={data}>
       <UIContext.Provider value={ui}>
         <RouteContext.Provider value={routeValue}>
           <div className="stage">
-            <div className="kiosk" id="kiosk" ref={kioskRef} data-theme={enabled ? 'new-year' : undefined}>
+            <div className="kiosk" id="kiosk" data-terminal={terminal.id} data-quality={quality} ref={kioskRef} data-theme={enabled ? 'new-year' : undefined}>
               <NewYearDecor enabled={enabled} />
               {!fullScreens && <KioskHeader now={now} data={data} enabled={enabled} />}
               <main className={fullScreens ? 'screens screens--full' : 'screens'}>
