@@ -1,6 +1,16 @@
 // Coordinates are diagram units. Rows follow rectified facade and stair landmarks.
 // Each row item is [room key, right partition, opening]. Null keys reserve unassigned bays.
 const layouts = {
+  uk3: {
+    outline:'M40 270H310V242H378V270H1200V450H40Z',gap:16,
+    // Photo 2. Left crop aligned on west staircase and toilet block.
+    up:[[324,139,120],[322,242,224],['wc-m',274,256],['wc-f',310,289],
+      ['stairs-w',378,344,28],[null,480],[314,581,560],[null,615],[310,716,696],
+      [308,850,830],[null,918],[304,1055,1036],[302,1158,1141],['stairs-e',1200,1180]],
+    down:[[null,58],[321,242,118],[319,310,285],[null,378],[315,510,392],
+      [313,581,530],[311,716,605],[309,850,730],[307,918,870],[305,1055,940],
+      [null,1090],[301,1200,1103]]
+  },
   uk2: {
     outline:'M40 270H310V242H378V270H1200V450H40Z',gap:16,
     // Photo 4. 231 remains in the unnumbered legacy bay. Museum cropped at right.
