@@ -86,3 +86,11 @@
 .mini .wing { width:44%; }
 .kiosk[data-layout=phone] .model-tools { font-size:14px; padding:4px; }
 .kiosk[data-layout=phone] .wing { font-size:12px; }
+
+.live { margin-top:1em; font-size:24px; line-height:1.35; max-height:12em; overflow:auto; }
+.live strong { display:block; font-size:1.2em; }
+.live b { color:#0953a6; font-variant-numeric:tabular-nums; }
+.live select { min-height:46px; padding:6px 12px; margin:8px 0; border:1px solid #acc6e0; border-radius:12px; background:white; color:#123878; font:inherit; }
+.kiosk[data-layout=phone] .live,.kiosk[data-layout=tablet] .live { font-size:16px; max-height:9em; }
+.tile .mini { order:2; flex-shrink:0; }
+.kiosk .tile--accent { overflow:hidden; }

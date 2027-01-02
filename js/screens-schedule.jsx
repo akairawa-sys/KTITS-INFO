@@ -374,11 +374,14 @@ function ItcubeMode({ lessons, day, setDay, todayIndex }) {
   );
 }
 
+import { schoolDay } from './calendar.mjs';
+
 export function ScheduleScreen() {
   const data = useContext(DataContext);
   const params = useParams();
   const mode = ['group', 'teacher', 'room', 'practice', 'itcube'].includes(params.mode) ? params.mode : 'group';
-  const todayIndex = Math.min(Math.max(new Date().getDay() - 1, 0), 5);
+  const today = schoolDay(new Date(), window.KTITS_CALENDAR);
+  const todayIndex = Math.max(0, today.day);
   const [course, setCourse] = useState(1);
   const [group, setGroup] = useState(null);
   const [teacher, setTeacher] = useState(null);
@@ -409,7 +412,7 @@ export function ScheduleScreen() {
 
   return (
     <section className="screen screen--page screen--schedule" aria-labelledby="scheduleTitle">
-      <PageHeading title="Расписание занятий" sub={[data.META?.schedule_semester, data.META?.schedule_valid_from].filter(Boolean).join(" · ")} />
+      <PageHeading title="Расписание занятий" sub={[today.label, data.META?.schedule_semester, data.META?.schedule_valid_from].filter(Boolean).join(" · ")} />
       <div className="tabs tabs--schedule" role="tablist" aria-label="Тип расписания">
         {tabs.map(tab => (
           <a

@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { useState } from './core.jsx';
-import { quality } from './terminal.js';
+
 
 const Deck = memo(function Deck({ plan, mini, choose }) {
   const shape = <svg viewBox="0 0 1240 720" aria-hidden="true">
@@ -39,5 +39,5 @@ export function Building({ plans, mini = false, choose }) {
 }
 
 export function Preview({plans}) {
-  return quality === 'high' ? <Building plans={plans} mini/> : null;
+  return <Building plans={plans} mini/>;
 }

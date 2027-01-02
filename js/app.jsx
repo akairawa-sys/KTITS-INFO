@@ -1,9 +1,10 @@
 import { terminal, quality } from './terminal.js';
+import { bellState } from './calendar.mjs';
 import ReactDOM from 'react-dom/client';
 import {
   useState, useEffect, useRef, useCallback, useMemo,
   Icon, parseRoute, RouteContext, UIContext, DataContext,
-  currentBell,
+
 } from './core.jsx';
 import { HomeScreen, BellsScreen, SocialScreen } from './screens-home.jsx';
 import { MapScreen } from './screens-map.jsx';
@@ -29,7 +30,7 @@ function KioskHeader({ now, data, enabled }) {
         <time className="clock-time" dateTime={now.toISOString()}>{time}</time>
         <div className="header-status__line">
           <span className="clock-date">{days[now.getDay()]}, {now.getDate()} {months[now.getMonth()]}</span>
-          <span className="now-chip">{currentBell(now, data.BELLS_WEEK, data.BELLS_SAT)}</span>
+          <span className="now-chip">{bellState(now, data, window.KTITS_CALENDAR).title}</span>
         </div>
       </div>
     </header>
