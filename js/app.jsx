@@ -19,7 +19,7 @@ function KioskHeader({ now, data, enabled }) {
     <header className="kiosk-header">
       <div className="brand" aria-label="КТИТС-ИНФО">
         <div className="brand__logo-wrap">
-          <img src="assets/logo.png" alt="Логотип МЦК-КТИТС" className="brand__logo" />
+          <img src="assets/logo.png" alt="Логотип МЦК-КТИТС" className="brand__logo" onError={event => { event.currentTarget.parentElement.hidden = true; }} />
           {enabled && <SantaHat />}
         </div>
         <span className="brand__name">КТИТС-ИНФО</span>
@@ -239,7 +239,7 @@ function App() {
                   </button>
                 </div>
               )}
-              {error && <button className="toast" onClick={load}>{error} · Данные на {new Date(time).toLocaleString("ru-RU")} · Повторить</button>}
+              {error && <button className="toast connection-warning" onClick={load}>{error} · Данные на {new Date(time).toLocaleString("ru-RU")} · Повторить</button>}
               {toast && <div className="toast" role="status">{toast}</div>}
             </div>
           </div>

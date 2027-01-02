@@ -39,7 +39,7 @@ export function HomeScreen() {
         <p>ГАПОУ «Международный центр компетенций —<br />Казанский техникум информационных технологий и связи»</p>
       </div>
       <nav className="home-tiles" aria-label="Разделы информационного киоска">
-        <Tile icon="map" title="Карта техникума" sub="поиск аудитории и маршрут" accent wide onClick={() => navigate('/map')} />
+        <Tile icon="map" title="Карта техникума" sub="Найти аудиторию и построить маршрут" accent wide onClick={() => navigate('/map')} />
         <Tile icon="calendar" title="Расписание занятий" sub="1–4 курс · группы · аудитории" onClick={() => navigate('/schedule/group')} />
         <Tile icon="alarm" title="Расписание звонков" sub="время пар и перемен" onClick={() => navigate('/bells')} />
         <Tile icon="teacher" title="Преподаватели" sub="состав · руководство · отделения" onClick={() => navigate('/teachers/teachers')} />
