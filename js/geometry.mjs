@@ -1,6 +1,16 @@
 // Coordinates are diagram units. Rows follow rectified facade and stair landmarks.
 // Each row item is [room key, right partition, opening]. Null keys reserve unassigned bays.
 const layouts = {
+  lk1s: {
+    // Photo 7. Storage opens to the gym. Passage symbol retained at west threshold.
+    top:178,bottom:542,gap:36,
+    hall:'M40 324H480V396H40Z',
+    up:[['trainers',191,86],['vent',264,227]],
+    down:[['pe-head',112,91],['pe-staff',185,149],['changing-f',330,211],['changing-m',480,408]],
+    boxes:[['inventory',264,178,480,324,480,254],['sport',480,178,1200,542,480,360],
+      ['pass-uk',40,324,78,396,78,360]],
+    branches:{inventory:[[480,360],[530,360],[530,254]]}
+  },
   lk3: {
     // Photo 6. Align stair shafts with photo 8. East end outside frame.
     top:255,bottom:465,gap:21,

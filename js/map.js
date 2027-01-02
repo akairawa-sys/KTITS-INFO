@@ -181,6 +181,10 @@
     text.style.fontSize = `${fontSize}px`;
     shown.forEach((line, index) => {
       const span = svgEl('tspan', { x: center.x, dy: index ? lineHeight : 0 });
+      if (room.d && line.length*fontSize*0.68 > room.w-6) {
+        span.setAttribute('textLength',room.w-6);
+        span.setAttribute('lengthAdjust','spacingAndGlyphs');
+      }
       span.textContent = line;
       text.appendChild(span);
     });

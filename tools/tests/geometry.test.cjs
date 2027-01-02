@@ -8,7 +8,7 @@ test('floor inventory, door endpoints and obstacle-free corridor edges',async()=
  const original=window.__STATIC_BOOTSTRAP__.FLOOR_PLANS;
  const plans=(await import('../../js/geometry.mjs')).geometry(original);
  for(const [i,p] of plans.entries()){
-   if(!p.outline)continue;
+   assert.ok(p.outline,p.key);
    const ids=list=>list.map(({id,name,type})=>[id,name,type]);
    assert.deepEqual(ids(p.rooms),ids(original[i].rooms));
    const nodes=new Map(p.route_nodes.map(n=>[n.id,n]));
@@ -17,6 +17,9 @@ test('floor inventory, door endpoints and obstacle-free corridor edges',async()=
      const a=nodes.get(e.node_a),b=nodes.get(e.node_b);
      assert.ok(a.x===b.x || a.y===b.y);
      for(const r of p.rooms){
+       // Storage access is through the open gym floor, not through its west wall.
+       if(p.key==='lk1s' && r.id==='sport' && Math.min(a.x,b.x)>=480 &&
+          Math.max(a.x,b.x)<=530 && [254,360].includes(a.y) && [254,360].includes(b.y)) continue;
        if(r.id==='garderob' && p.key==='uk1' && Math.max(a.x,b.x)<716 && Math.max(a.y,b.y)<=384)continue;
        assert.ok(Math.max(a.x,b.x)<=r.x || Math.min(a.x,b.x)>=r.x+r.w ||
         Math.max(a.y,b.y)<=r.y || Math.min(a.y,b.y)>=r.y+r.h,p.key+' '+r.id+' '+JSON.stringify(e));
