@@ -398,6 +398,7 @@
   }
 
   function drawFloor(key, resetView = false) {
+    M.onSelect?.();
     const corpusChanged = corpusOf(key) !== corpusOf(currentPlan);
     currentPlan = key;
     if (corpusChanged) renderFloorButtons();
@@ -619,6 +620,7 @@
 
   M.destroy = function () {
     stopTour();
+    M.onSelect = null;
     graphCache = null;
     listeners?.abort();
     listeners = null;
@@ -633,6 +635,8 @@
     const listen = (element, type, fn, options) =>
       element.addEventListener(type, fn, { ...options, signal: listeners.signal });
     root = options.root;
+    M.onSelect = options.onSelect;
+    M.openFloor = key => drawFloor(key, true);
     reverse = Boolean(options.reverse);
     origin = options.origin || { plan: 'uk1', kind: 'entrance', key: 'entrance', label: 'Главный вход' };
     currentPlan = origin.plan;
