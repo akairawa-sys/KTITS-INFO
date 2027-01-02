@@ -24,7 +24,7 @@ function bellForDay(pair, day, bellsWeek, bellsSat) {
 
 function isNowPair(pair, day, bellsWeek, bellsSat) {
   const now = new Date();
-  if (now.getDay() - 1 !== day) return false;
+  if (schoolDay(now, window.KTITS_CALENDAR).day !== day) return false;
   const bell = bellForDay(pair, day, bellsWeek, bellsSat);
   if (!bell) return false;
   const minutes = now.getHours() * 60 + now.getMinutes();
@@ -61,8 +61,8 @@ function DaySwitch({ day, todayIndex, onChange }) {
       ))}
       <button
         className={`day-button day-button--today${day === todayIndex ? ' is-on' : ''}`}
-        onClick={() => onChange(todayIndex)}
-      >Сегодня</button>
+        disabled={todayIndex < 0} onClick={() => onChange(todayIndex)}
+      >{todayIndex < 0 ? 'Выходной' : 'Сегодня'}</button>
     </div>
   );
 }
@@ -340,7 +340,7 @@ function ItcubeMode({ lessons, day, setDay, todayIndex }) {
     [lessons, day]
   );
   const now = new Date();
-  const isToday = now.getDay() - 1 === day;
+  const isToday = schoolDay(now, window.KTITS_CALENDAR).day === day;
   const minutes = now.getHours() * 60 + now.getMinutes();
   return (
     <React.Fragment>
@@ -374,17 +374,20 @@ function ItcubeMode({ lessons, day, setDay, todayIndex }) {
   );
 }
 
+import { schoolDay } from './calendar.mjs';
+
 export function ScheduleScreen() {
   const data = useContext(DataContext);
   const params = useParams();
   const mode = ['group', 'teacher', 'room', 'practice', 'itcube'].includes(params.mode) ? params.mode : 'group';
-  const todayIndex = Math.min(Math.max(new Date().getDay() - 1, 0), 5);
+  const today = schoolDay(new Date(), window.KTITS_CALENDAR);
+  const todayIndex = today.day;
   const [course, setCourse] = useState(1);
   const [group, setGroup] = useState(null);
   const [teacher, setTeacher] = useState(null);
   const [room, setRoom] = useState(null);
   const [practiceGroup, setPracticeGroup] = useState(null);
-  const [day, setDay] = useState(todayIndex);
+  const [day, setDay] = useState(Math.max(0, todayIndex));
   const [view, setView] = useState('day');
   const schedule = data.SCHEDULE_FULL;
   const practice = Array.isArray(data.PRACTICE) ? data.PRACTICE : [];
@@ -409,7 +412,7 @@ export function ScheduleScreen() {
 
   return (
     <section className="screen screen--page screen--schedule" aria-labelledby="scheduleTitle">
-      <PageHeading title="Расписание занятий" sub={[data.META?.schedule_semester, data.META?.schedule_valid_from].filter(Boolean).join(" · ")} />
+      <PageHeading title="Расписание занятий" sub={[today.label, data.META?.schedule_semester, data.META?.schedule_valid_from].filter(Boolean).join(" · ")} />
       <div className="tabs tabs--schedule" role="tablist" aria-label="Тип расписания">
         {tabs.map(tab => (
           <a
