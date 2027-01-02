@@ -47,4 +47,4 @@
 .kiosk .map-zoom button { min-width: 44px; min-height: 44px; }
 .kiosk .boot-error, .kiosk .boot-loader { max-width: 90%; text-align: center; }
 
-.kiosk[data-quality=low] .snowflake { animation: none; }
+.kiosk[data-quality=low] .new-year-snowflake { animation: none; }

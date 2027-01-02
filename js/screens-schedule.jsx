@@ -409,7 +409,7 @@ export function ScheduleScreen() {
 
   return (
     <section className="screen screen--page screen--schedule" aria-labelledby="scheduleTitle">
-      <PageHeading title="Расписание занятий" sub="1 семестр 2026–2027 учебного года · с 01.09.2026" />
+      <PageHeading title="Расписание занятий" sub={[data.META?.schedule_semester, data.META?.schedule_valid_from].filter(Boolean).join(" · ")} />
       <div className="tabs tabs--schedule" role="tablist" aria-label="Тип расписания">
         {tabs.map(tab => (
           <a

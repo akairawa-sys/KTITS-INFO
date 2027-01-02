@@ -37,11 +37,13 @@ export function useBootstrap() {
           return { data, time };
         });
         try { localStorage.setItem(key, JSON.stringify({ data, time })); } catch {}
+        window.dispatchEvent(new CustomEvent('ktits:health', { detail: { ok: true, time } }));
         fail(null);
         delay = 5000;
         timer = setTimeout(refresh, 120000);
       } catch {
         if (stopped) return;
+        window.dispatchEvent(new CustomEvent('ktits:health', { detail: { ok: false, time: Date.now() } }));
         fail('Нет связи с сервером');
         timer = setTimeout(refresh, delay);
         delay = Math.min(delay * 2, 60000);
