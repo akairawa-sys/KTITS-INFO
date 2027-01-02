@@ -2,7 +2,7 @@ import ReactDOM from 'react-dom/client';
 import {
   useState, useEffect, useRef, useCallback, useMemo,
   Icon, parseRoute, RouteContext, UIContext, DataContext,
-  fetchBootstrap, currentBell,
+  currentBell,
 } from './core.jsx';
 import { HomeScreen, BellsScreen, SocialScreen } from './screens-home.jsx';
 import { MapScreen } from './screens-map.jsx';
@@ -42,7 +42,7 @@ function LoadingScreen({ error, onRetry }) {
         {error ? (
           <div className="boot-error">
             <h2>Не удалось загрузить данные</h2>
-            <p>Проверьте, что OpenServer запущен, MySQL доступен и файл KTITS-INFO.sql импортирован.</p>
+            <p>Киоск автоматически повторит подключение.</p>
             <button className="btn btn--primary btn--big" onClick={onRetry}>Повторить</button>
           </div>
         ) : (
@@ -56,9 +56,10 @@ function LoadingScreen({ error, onRetry }) {
   );
 }
 
+import { useBootstrap } from './useBootstrap.js';
+
 function App() {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
+  const { data, time, error, load } = useBootstrap();
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   const [now, setNow] = useState(() => new Date());
   const [toast, setToast] = useState(null);
@@ -70,18 +71,21 @@ function App() {
   const idleTimer = useRef(null);
   const countdownTimer = useRef(null);
 
-  const load = useCallback(() => {
-    setError(null);
-    fetchBootstrap().then(setData).catch(err => setError(err.message));
-  }, []);
-  useEffect(() => { load(); }, [load]);
   useEffect(() => {
     if (data && window.KioskMap) window.KioskMap.floorPlans = data.FLOOR_PLANS || [];
   }, [data]);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
+    let timer;
+    function tick() {
+      setNow(new Date());
+      timer = setTimeout(tick, 60000 - Date.now() % 60000);
+    }
+    tick();
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(toastTimer.current);
+    };
   }, []);
 
   const navigate = useCallback((path) => {
@@ -137,7 +141,7 @@ function App() {
   }, []);
 
   const hideIdle = useCallback(() => {
-    setIdle({ visible: false, count: 10 });
+    setIdle(old => old.visible ? { visible: false, count: 10 } : old);
     clearInterval(countdownTimer.current);
   }, []);
   const startCountdown = useCallback(() => {
@@ -147,6 +151,7 @@ function App() {
     countdownTimer.current = setInterval(() => {
       count -= 1;
       if (count <= 0) {
+        setDialog(null);
         hideIdle();
         navigate('/');
       } else {
@@ -234,6 +239,7 @@ function App() {
                   </button>
                 </div>
               )}
+              {error && <button className="toast" onClick={load}>{error} · Данные на {new Date(time).toLocaleString("ru-RU")} · Повторить</button>}
               {toast && <div className="toast" role="status">{toast}</div>}
             </div>
           </div>

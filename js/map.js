@@ -491,7 +491,19 @@
     applyView();
   }
 
+  M.destroy = function () {
+    listeners?.abort();
+    listeners = null;
+    root = svg = viewport = roomCard = searchInput = searchDrop = null;
+    drag = selected = route = null;
+  };
+
+  let listeners;
   M.init = function (options) {
+    M.destroy();
+    listeners = new AbortController();
+    const listen = (element, type, fn, options) =>
+      element.addEventListener(type, fn, { ...options, signal: listeners.signal });
     root = options.root;
     M.floorPlans = options.floorPlans || [];
     M.onNavigate = options.onNavigate || (() => {});
@@ -521,9 +533,9 @@
       });
     }
     renderFloorButtons();
-    searchInput.addEventListener('input', renderSearch);
-    searchInput.addEventListener('focus', () => { if (searchInput.value) renderSearch(); });
-    searchInput.addEventListener('keydown', event => {
+    listen(searchInput, 'input', renderSearch);
+    listen(searchInput, 'focus', () => { if (searchInput.value) renderSearch(); });
+    listen(searchInput, 'keydown', event => {
       if (event.key === 'Escape') closeSearch();
       if (event.key === 'ArrowDown' && !searchDrop.hidden) {
         event.preventDefault();
@@ -537,21 +549,21 @@
       if (event.key === 'ArrowUp') { event.preventDefault(); index <= 0 ? searchInput.focus() : items[index - 1]?.focus(); }
       if (event.key === 'Escape') { closeSearch(); searchInput.focus(); }
     });
-    document.addEventListener('click', event => { if (!event.target.closest('.map-search-wrap') && !event.target.closest('.vkb')) closeSearch(); });
+    listen(document, 'click', event => { if (!event.target.closest('.map-search-wrap') && !event.target.closest('.vkb')) closeSearch(); });
 
-    $('#zoomIn').addEventListener('click', () => zoomBy(1.35));
-    $('#zoomOut').addEventListener('click', () => zoomBy(1 / 1.35));
-    $('#zoomReset').addEventListener('click', () => { view = { x: 0, y: 0, k: 1 }; applyView(); });
-    svg.addEventListener('wheel', event => {
+    listen($('#zoomIn'), 'click', () => zoomBy(1.35));
+    listen($('#zoomOut'), 'click', () => zoomBy(1 / 1.35));
+    listen($('#zoomReset'), 'click', () => { view = { x: 0, y: 0, k: 1 }; applyView(); });
+    listen(svg, 'wheel', event => {
       event.preventDefault();
       zoomBy(event.deltaY < 0 ? 1.15 : 1 / 1.15, event.clientX, event.clientY);
     }, { passive: false });
-    svg.addEventListener('pointerdown', event => {
+    listen(svg, 'pointerdown', event => {
       drag = { x: event.clientX, y: event.clientY, vx: view.x, vy: view.y, moved: false };
       svg.setPointerCapture(event.pointerId);
       svg.classList.add('is-drag');
     });
-    svg.addEventListener('pointermove', event => {
+    listen(svg, 'pointermove', event => {
       if (!drag) return;
       const rect = svg.getBoundingClientRect();
       const scale = Math.min(rect.width / 1240, rect.height / 720);
@@ -565,8 +577,8 @@
       drag = null;
       svg.classList.remove('is-drag');
     };
-    svg.addEventListener('pointerup', endDrag);
-    svg.addEventListener('pointercancel', endDrag);
+    listen(svg, 'pointerup', endDrag);
+    listen(svg, 'pointercancel', endDrag);
 
     if (!planByKey(currentPlan) && M.floorPlans.length) currentPlan = M.floorPlans[0].key;
     drawFloor(currentPlan, true);

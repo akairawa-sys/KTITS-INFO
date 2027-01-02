@@ -17,7 +17,8 @@ export function MapScreen() {
       window.__kioskPendingRoom = null;
       window.KioskMap.goToRoom(pending);
     }
-  }, [data, navigate, toast]);
+    return () => window.KioskMap.destroy?.();
+  }, [data.FLOOR_PLANS, navigate, toast]);
 
   return (
     <section className="screen screen--map is-active" aria-labelledby="mapTitle" ref={rootRef}>

@@ -149,14 +149,18 @@ final class PublicController
         $data['EVENTS_ARCHIVE'] = \array_map($mapEvent, $archiveRows);
 
         $floors = $pdo->query('SELECT * FROM floors ORDER BY sort_order, id')->fetchAll();
-        $roomStmt = $pdo->prepare('SELECT * FROM rooms WHERE floor_id = ? ORDER BY sort_order, id');
-        $nodeStmt = $pdo->prepare('SELECT * FROM route_nodes WHERE floor_id = ? ORDER BY id');
-        $edgeStmt = $pdo->prepare('SELECT e.node_a, e.node_b FROM route_edges e JOIN route_nodes n ON n.id = e.node_a WHERE n.floor_id = ? ORDER BY e.node_a, e.node_b');
+        $byFloor = static function (string $query) use ($pdo): array {
+            $result = [];
+            foreach ($pdo->query($query) as $row) {
+                $result[$row['floor_id']][] = $row;
+            }
+            return $result;
+        };
+        $rooms = $byFloor('SELECT * FROM rooms ORDER BY floor_id, sort_order, id');
+        $nodes = $byFloor('SELECT * FROM route_nodes ORDER BY floor_id, id');
+        $edges = $byFloor('SELECT n.floor_id, e.node_a, e.node_b FROM route_edges e JOIN route_nodes n ON n.id = e.node_a ORDER BY n.floor_id, e.node_a, e.node_b');
         $data['FLOOR_PLANS'] = [];
         foreach ($floors as $floor) {
-            $roomStmt->execute([$floor['id']]);
-            $nodeStmt->execute([$floor['id']]);
-            $edgeStmt->execute([$floor['id']]);
             $data['FLOOR_PLANS'][] = [
                 'key' => $floor['floor_key'],
                 'btn' => $floor['button_label'],
@@ -168,15 +172,15 @@ final class PublicController
                 'rooms' => \array_map(static fn(array $room) => [
                     'id' => $room['room_key'], 'name' => $room['name'], 'type' => $room['type'],
                     'x' => (int)$room['x'], 'y' => (int)$room['y'], 'w' => (int)$room['w'], 'h' => (int)$room['h'],
-                ], $roomStmt->fetchAll()),
+                ], $rooms[$floor['id']] ?? []),
                 'route_nodes' => \array_map(static fn(array $node) => [
                     'id' => (int)$node['id'], 'floor_id' => (int)$node['floor_id'],
                     'x' => (int)$node['x'], 'y' => (int)$node['y'],
                     'kind' => $node['kind'], 'room_key' => $node['room_key'],
-                ], $nodeStmt->fetchAll()),
+                ], $nodes[$floor['id']] ?? []),
                 'route_edges' => \array_map(static fn(array $edge) => [
                     'node_a' => (int)$edge['node_a'], 'node_b' => (int)$edge['node_b'],
-                ], $edgeStmt->fetchAll()),
+                ], $edges[$floor['id']] ?? []),
             ];
         }
 
