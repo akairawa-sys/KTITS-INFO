@@ -1,6 +1,15 @@
 // Coordinates are diagram units. Rows follow rectified facade and stair landmarks.
 // Each row item is [room key, right partition, opening]. Null keys reserve unassigned bays.
 const layouts = {
+  lk1: {
+    // Photo 5. Right crop; preserve eastern landing. Combined medical suite.
+    top:232,bottom:488,gap:25,
+    outline:'M40 232H1200V488H195V544H40Z',
+    up:[[null,153],['wc-prep',256,187],['med-procedure',405,331],[1120,556,496],
+      [1122,699,590],[1124,906,727],[1126,1109,965],['stairs-e',1200,1164]],
+    down:[['pass-uk',92,68],['stairs-w',149,120],[null,255],[1117,405,318],
+      [1119,504,420],[1121,556,534],[null,605],['1125-1127',860,630],[1129,1200,884]]
+  },
   uk4: {
     outline:'M40 270H310V242H378V270H1200V450H40Z',gap:16,
     // Photo 1. East landing continues outside frame, aligned with floor 3.
