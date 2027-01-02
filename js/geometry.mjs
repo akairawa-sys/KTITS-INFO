@@ -1,6 +1,16 @@
 // Coordinates are diagram units. Rows follow rectified facade and stair landmarks.
 // Each row item is [room key, right partition, opening]. Null keys reserve unassigned bays.
 const layouts = {
+  uk4: {
+    outline:'M40 270H310V242H378V270H1200V450H40Z',gap:16,
+    // Photo 1. East landing continues outside frame, aligned with floor 3.
+    up:[[426,142,127],[424,210,197],[422,242,222],['wc-m',274,256],['wc-f',310,289],
+      ['stairs-w',378,344,28],[416,478,461],[414,578,556],[null,608],[410,746,729],
+      [408,850,829],[406,918,861],[404,1021,1009],[402,1158,1146],['stairs-e',1200,1180]],
+    down:[[null,74],[425,178,92],[423,310,259],[null,378],[419,478,400],
+      [417,578,492],[null,640],[413,785,732],[411,850,827],[409,884,866],
+      [407,951,898],[405,1021,1004],[403,1056,1035],[401,1200,1148]]
+  },
   uk3: {
     outline:'M40 270H310V242H378V270H1200V450H40Z',gap:16,
     // Photo 2. Left crop aligned on west staircase and toilet block.
