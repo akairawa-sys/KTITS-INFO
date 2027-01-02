@@ -47,7 +47,7 @@ export function MapScreen() {
             aria-controls="mapSearchDrop" />
           <div className="autocomplete__drop" id="mapSearchDrop" role="listbox" hidden></div>
         </div>
-        <button className="btn btn--ghost overview-toggle" onClick={() => show(!overview)}>{overview ? 'К плану этажа' : 'Обзор здания'}</button>
+        <button className="btn btn--ghost overview-toggle" onClick={() => { window.KioskMap.stopTour(); show(!overview); }}>{overview ? 'К плану этажа' : 'Обзор здания'}</button>
         <div className="corpus-switch"  id="corpusSwitch" aria-label="Выбор корпуса"></div>
         <div className="floor-switch" id="floorSwitch" aria-label="Выбор этажа"></div>
         <div className="room-card" id="roomCard" aria-live="polite">

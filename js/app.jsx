@@ -6,6 +6,7 @@ import {
   Icon, parseRoute, RouteContext, UIContext, DataContext,
 
 } from './core.jsx';
+import { Building } from './building.jsx';
 import { HomeScreen, BellsScreen, SocialScreen } from './screens-home.jsx';
 import { MapScreen } from './screens-map.jsx';
 import { NewsScreen, EventsScreen } from './screens-content.jsx';
@@ -65,6 +66,7 @@ function App() {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   const [now, setNow] = useState(() => new Date());
   const [toast, setToast] = useState(null);
+  const [sleeping, sleep] = useState(false);
   const [dialog, setDialog] = useState(null);
   const [idle, setIdle] = useState({ visible: false, count: 10 });
 
@@ -158,7 +160,10 @@ function App() {
     clearInterval(countdownTimer.current);
   }, []);
   const startCountdown = useCallback(() => {
-    if (parseRoute(window.location.hash).name === 'home' && !document.querySelector('.dialog-overlay')) return;
+    if (parseRoute(window.location.hash).name === 'home' && !document.querySelector('.dialog-overlay')) {
+      sleep(true);
+      return;
+    }
     let count = 10;
     setIdle({ visible: true, count });
     countdownTimer.current = setInterval(() => {
@@ -167,6 +172,7 @@ function App() {
         setDialog(null);
         hideIdle();
         navigate('/');
+        idleTimer.current = setTimeout(() => sleep(true), Math.max(15, terminal.idleSeconds || 90)*1000);
       } else {
         setIdle({ visible: true, count });
       }
@@ -221,8 +227,8 @@ function App() {
             <div className="kiosk" id="kiosk" data-terminal={terminal.id} data-quality={quality} ref={kioskRef} data-theme={enabled ? 'new-year' : undefined}>
               <NewYearDecor enabled={enabled} />
               {!fullScreens && <KioskHeader now={now} data={data} enabled={enabled} />}
-              <main className={fullScreens ? 'screens screens--full' : 'screens'}>
-                {route.name === 'home' && <HomeScreen />}
+              <main inert={sleeping ? '' : undefined} className={fullScreens ? 'screens screens--full' : 'screens'}>
+                {!sleeping && route.name === 'home' && <HomeScreen />}
                 {route.name === 'map' && <MapScreen />}
                 {route.name === 'schedule' && <ScheduleScreen />}
                 {route.name === 'bells' && <BellsScreen now={now} />}
@@ -243,6 +249,18 @@ function App() {
                 </div>
               )}
 
+              {sleeping && <button autoFocus className="standby" onClick={() => {
+                sleep(false);
+                setDialog(null);
+                navigate('/');
+                resetIdle();
+              }}>
+                <strong>МЦК-КТИТС</strong>
+                <time>{now.toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'})}</time>
+                <span>{now.toLocaleDateString('ru-RU',{ weekday:'long', day:'numeric', month:'long' })} · {bellState(now, data, window.KTITS_CALENDAR).title}</span>
+                <Building plans={data.FLOOR_PLANS} mini />
+                <span>Коснитесь экрана, чтобы начать</span>
+              </button>}
               {idle.visible && (
                 <div className="idle" role="dialog" aria-modal="true">
                   <button className="idle__box" onClick={resetIdle}>

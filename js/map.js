@@ -254,6 +254,7 @@
     frame = null;
   }
 
+  M.stopTour = stopTour;
   function followRoute() {
     stopTour();
     if (!route?.path.length) return;

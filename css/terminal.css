@@ -94,3 +94,10 @@
 .kiosk[data-layout=phone] .live,.kiosk[data-layout=tablet] .live { font-size:16px; max-height:9em; }
 .tile .mini { order:2; flex-shrink:0; }
 .kiosk .tile--accent { overflow:hidden; }
+
+.standby { position:absolute; inset:0; z-index:100; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3%; background:radial-gradient(ellipse at 60% 70%,#104c77,#091c39 70%); color:white; font-size:32px; width:100%; height:100%; }
+.standby time { font-size:4em; font-weight:800; letter-spacing:-.05em; }
+.standby .mini { width:52%; max-width:750px; }
+.standby span:last-child { padding:.65em 1.4em; border:1px solid #83c9e8; border-radius:2em; }
+.kiosk[data-layout=phone] .standby,.kiosk[data-layout=tablet] .standby { font-size:20px; }
+.kiosk:has(.standby) .new-year-snowflake { animation-play-state:paused; }
