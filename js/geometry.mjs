@@ -1,6 +1,16 @@
 // Coordinates are diagram units. Rows follow rectified facade and stair landmarks.
 // Each row item is [room key, right partition, opening]. Null keys reserve unassigned bays.
 const layouts = {
+  lk2: {
+    // Photo 8. Combined centre spans both visible bays.
+    top:255,bottom:465,gap:21,
+    up:[[1219,85,62],[null,126],[1217,298,191],[1215,469,314],[1213,503,483],
+      [null,542],[1211,625,564],['1207-1209',824,651],[null,870],
+      ['stairs-e',913,892],[1203,1074,942],[1201,1200,1096]],
+    down:[['stairs-w',85,61],[1220,244,154],[1218,416,347],[1216,542,511],
+      [1214,587,571],[1212,625,607],[1210,783,731],['wc-m',826,791],
+      ['wc-f',870,851],[1204,953,918],[1202,1123,1044],[null,1200]]
+  },
   lk1: {
     // Photo 5. Right crop; preserve eastern landing. Combined medical suite.
     top:232,bottom:488,gap:25,
