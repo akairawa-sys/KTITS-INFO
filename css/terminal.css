@@ -61,3 +61,8 @@
 #tilt[hidden] { display: none; }
 .map-area .plan-room--selected :is(.plan-room__label, .plan-room__sub) { fill: #562800; }
 .map-area .plan-room--selected .plan-room__icon { color: #562800; stroke: currentColor; }
+
+.directions > div:last-child { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.kiosk .directions :is(.btn,#tour) { margin:0; padding:6px 12px; min-height:44px; font-size:17px; }
+.directions button:disabled { opacity:.45; }
+.kiosk .directions .room-card__route { margin:4px 0; }

@@ -71,7 +71,8 @@
 
   function roomsForPlan(key) {
     const plan = planByKey(key);
-    return plan ? (plan.rooms || []) : [];
+    return plan ? (plan.rooms || []).map(room => room.id.startsWith('pass-')
+      ? { ...room, name: 'Тёплый переход' } : room) : [];
   }
 
   M.allRooms = function () {
@@ -130,7 +131,7 @@
       return;
     }
 
-    const label = room.label || room.id;
+    const label = room.label || (/^\d/.test(room.id) ? room.id : shortName(room));
     const numeric = /^\d/.test(label);
     const main = room.id === 'entrance' ? 'ВХОД' : (numeric ? label : room.name);
     const words = main.split(' ');
@@ -183,12 +184,18 @@
     const adjacent = new Map();
     M.floorPlans.forEach(plan => (plan.route_nodes || []).forEach(node => {
       nodes.set(node.id, { ...node, plan: plan.key });
-      adjacent.set(node.id, new Set());
+      adjacent.set(node.id, new Map());
     }));
     const connect = (a, b) => {
       if (!nodes.has(a) || !nodes.has(b) || a === b) return;
-      adjacent.get(a).add(b);
-      adjacent.get(b).add(a);
+      const left = nodes.get(a);
+      const right = nodes.get(b);
+      const kind = left.kind === 'stairs' ? 'stairs' : 'passage';
+      const weight = left.plan === right.plan
+        ? Math.hypot(left.x-right.x, left.y-right.y)
+        : M.costs[kind];
+      adjacent.get(a).set(b, weight);
+      adjacent.get(b).set(a, weight);
     };
     M.floorPlans.forEach(plan => (plan.route_edges || []).forEach(edge => connect(edge.node_a, edge.node_b)));
 
@@ -209,6 +216,7 @@
     return { nodes, adjacent };
   }
 
+  M.costs = { stairs: 180, passage: 240 }; // Relative penalties in diagram units.
   M.connections = [
     ['uk1', 'uk2', 'uk3', 'uk4'].map(key => [key, 'stairs', 'stairs-w']),
     [['uk3', 'stairs', 'stairs-e'], ['uk4', 'stairs', 'stairs-e']],
@@ -316,14 +324,22 @@
     if (!start || !target) return { ...base, error: 'Маршрутная сеть этажа пока не настроена' };
 
     const previous = new Map([[start.id, null]]);
-    const queue = [start.id];
-    for (let index = 0; index < queue.length && !previous.has(target.id); index += 1) {
-      const id = queue[index];
-      graph.adjacent.get(id).forEach(next => {
-        if (previous.has(next)) return;
+    const costs = new Map([[start.id, 0]]);
+    const pending = new Set([start.id]);
+    while (pending.size) {
+      let id;
+      for (const candidate of pending) {
+        if (id === undefined || costs.get(candidate) < costs.get(id)) id = candidate;
+      }
+      if (id === target.id) break;
+      pending.delete(id);
+      for (const [next, weight] of graph.adjacent.get(id)) {
+        const cost = costs.get(id) + weight;
+        if (cost >= (costs.get(next) ?? Infinity)) continue;
+        costs.set(next, cost);
         previous.set(next, id);
-        queue.push(next);
-      });
+        pending.add(next);
+      }
     }
     if (!previous.has(target.id)) {
       return { ...base, error: 'Маршрут до помещения не найден. Проверьте связи маршрутной сети.' };
@@ -385,7 +401,8 @@
     const corpusChanged = corpusOf(key) !== corpusOf(currentPlan);
     currentPlan = key;
     if (corpusChanged) renderFloorButtons();
-    if (selected && route && resetView) renderRoomCard();
+    if (route && !route.error && !route.floorKeys.includes(key)) route = null;
+    if (selected && resetView) renderRoomCard();
     if (resetView) view = { x: 0, y: 0, k: 1 };
     viewport.innerHTML = '';
     const plan = planByKey(key);
@@ -489,17 +506,29 @@
     if (routeMatches && route.error) {
       routeHtml = `<p class="room-card__route">${escapeHtml(route.error)}</p>`;
     } else if (routeMatches) {
-      routeHtml = `<p class="room-card__route">${escapeHtml(route.steps)}</p>`;
-      if (!reduced()) routeHtml += '<button class="btn btn--ghost" id="tour">Показать путь</button>';
-      if (route.floorKeys.length > 1) {
-        routeHtml += '<div class="room-card__buttons">' + route.floorKeys.map(key => {
-          const floor = planByKey(key);
-          return `<button class="btn ${key === currentPlan ? 'btn--primary' : 'btn--ghost'}" data-route-floor="${escapeHtml(key)}">${escapeHtml(floor.btn)}</button>`;
-        }).join('') + '</div>';
-      }
+      const floors = route.floorKeys;
+      const index = Math.max(0, floors.indexOf(currentPlan));
+      const next = floors[index + 1];
+      const instruction = next
+        ? (isLk(next) !== isLk(floors[index]) || next === 'lk1s' || floors[index] === 'lk1s'
+          ? 'Через переход' : 'По лестнице') + ' → ' + planByKey(next).short
+        : route.steps.split(' → ').pop();
+      const step = (key, text) => `<button class="btn btn--ghost" ${key ? 'data-route-floor="'+escapeHtml(key)+'"' : 'disabled'}>${text}</button>`;
+      roomCard.innerHTML = `<div class="directions">
+        <strong>${index+1}/${floors.length} · ${escapeHtml(planByKey(floors[index]).short)}</strong>
+        <div class="room-card__route">${escapeHtml(instruction)}</div>
+        <div>${step(floors[index-1], 'Назад')}${step(next, 'Далее')}
+        ${reduced() ? '' : '<button id="tour" class="btn btn--primary">Показать путь</button>'}
+        <button id="clearRoomButton" class="btn btn--ghost">Сбросить</button></div></div>`;
+      $('#tour')?.addEventListener('click', followRoute);
+      $('#clearRoomButton').addEventListener('click', clearRoom);
+      roomCard.querySelectorAll('[data-route-floor]').forEach(button => {
+        button.onclick = () => drawFloor(button.dataset.routeFloor, true);
+      });
+      return;
     }
     roomCard.innerHTML = `
-      <div class="room-card__num">${escapeHtml(room.id === 'entrance' ? 'ВХОД' : (room.label || room.id))}</div>
+      <div class="room-card__num">${escapeHtml(room.id === 'entrance' ? 'ВХОД' : (room.label || (/^\d/.test(room.id) ? room.id : shortName(room))))}</div>
       <div class="room-card__name">${escapeHtml(room.name)}</div>
       <div class="room-card__type">${type} · ${escapeHtml(planData.short)}</div>
       <div class="room-card__buttons">
@@ -509,21 +538,10 @@
       ${routeHtml}`;
     $('#routeButton').addEventListener('click', () => {
       route = buildRoute(plan, room);
-      if (!route.error && root.closest('[data-layout=phone]')) {
-        requestAnimationFrame(() => root?.querySelector('#tour')?.scrollIntoView({ block: 'nearest' }));
-      }
-      drawFloor(currentPlan);
-      renderRoomCard();
-      M.onToast(route.error || 'Маршрут построен');
+      if (route.error) renderRoomCard();
+      else drawFloor(route.floorKeys[0], true);
     });
-    $('#tour')?.addEventListener('click', followRoute);
     $('#clearRoomButton').addEventListener('click', clearRoom);
-    Array.from(roomCard.querySelectorAll('[data-route-floor]')).forEach(button => {
-      button.addEventListener('click', () => {
-        drawFloor(button.dataset.routeFloor, true);
-        renderRoomCard();
-      });
-    });
   }
 
   function clearRoom() {
@@ -550,7 +568,7 @@
     const found = M.findRoom(id);
     if (!found) { M.onToast('Это помещение пока не отмечено на схеме'); return false; }
     M.onNavigate('map');
-    searchInput.value = found.room.label || found.room.id;
+    searchInput.value = shortName(found.room);
     selectRoom(found.plan, found.room);
     return true;
   };
@@ -571,7 +589,7 @@
     $$('.autocomplete__item', searchDrop).forEach(button => {
       const choose = () => {
         const room = roomsForPlan(button.dataset.plan).find(item => item.id === button.dataset.room);
-        searchInput.value = room.label || room.id;
+        searchInput.value = room.label || (/^\d/.test(room.id) ? room.id : shortName(room));
         closeSearch();
         selectRoom(button.dataset.plan, room);
       };
