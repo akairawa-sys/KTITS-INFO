@@ -1,6 +1,16 @@
 // Coordinates are diagram units. Rows follow rectified facade and stair landmarks.
 // Each row item is [room key, right partition, opening]. Null keys reserve unassigned bays.
 const layouts = {
+  lk3: {
+    // Photo 6. Align stair shafts with photo 8. East end outside frame.
+    top:255,bottom:465,gap:21,
+    up:[[null,85],[1317,254,214],[1315,297,272],[1313,464,314],[1311,501,478],
+      [null,543],[1307,707,646],[1305,870,786],['stairs-e',913,892],
+      [1303,1074,983],[1301,1200,1164]],
+    down:[['stairs-w',85,61],[1318,247,114],[1316,421,319],[1314,543,510],
+      [1312,707,578],[1310,783,731],['wc-m',826,791],['wc-f',870,851],
+      [1304,999,920],[1302,1200,1021]]
+  },
   lk2: {
     // Photo 8. Combined centre spans both visible bays.
     top:255,bottom:465,gap:21,
