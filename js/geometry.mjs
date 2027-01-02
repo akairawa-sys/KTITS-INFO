@@ -1,0 +1,89 @@
+// Coordinates are diagram units. Rows follow rectified facade and stair landmarks.
+// Each row item is [room key, right partition, opening]. Null keys reserve unassigned bays.
+const layouts = {
+  uk1: {
+    outline:'M40 311H114V291H150V311H298V287H500V267H554V287H680V202H795V287H1200V435H610V450H550V435H295V462H40Z',
+    hall:'M295 366H500V356H555V287H680V202H707V343H1180V366H660V408H550V430H295Z',
+    // Retain original conf / white / lib associations despite conflicting wall signs.
+    boxes:[
+      ['conf',40,311,295,462,295,387],
+      ['stolovaya',298,287,404,366,382,366],
+      ['stairs-w',500,267,554,356,527,356],
+      ['pass-lk',680,202,707,287,694,287],
+      ['entrance',550,408,610,450,582,408],
+      ['garderob',660,343,816,435,698,384,[[660,384],[716,384],[716,343],[816,343],[816,435],[660,435]]],
+      ['white',816,343,926,435,836,343],
+      ['lib',926,343,1140,435,952,343]
+    ],
+    spine:[[295,387],[382,387],[527,387],[582,387],[635,387],[635,315],[694,315],[836,315],[952,315]],
+    branches:{conf:[[295,387]],stolovaya:[[382,387]],entrance:[[582,387]],'pass-lk':[[694,315]],
+      white:[[836,315]],lib:[[952,315]],garderob:[[694,315],[698,315]],'stairs-w':[[527,387]]}
+  },
+};
+
+function trace(points) {
+  return 'M'+points.map(pair=>pair.join(' ')).join('L')+'Z';
+}
+
+function reconstruct(plan) {
+  const spec = layouts[plan.key];
+  if (!spec || plan.underlay_path || !plan.rooms?.length || !plan.route_nodes?.length) return plan;
+  const {left=40,right=1200,top=270,bottom=450,gap=18} = spec;
+  const north=360-gap, south=360+gap;
+  const boxes = [...(spec.boxes || [])];
+  const partitions=[];
+  for (const [row,y,end,doorY] of [[spec.up,top,north,north],[spec.down,south,bottom,south]]) {
+    let x=left;
+    for (const [id,to,door,extension=0] of row || []) {
+      if (id) boxes.push([String(id),x,y-extension,to,end,door,doorY]);
+      else partitions.push(trace([[x,y],[to,y],[to,end],[x,end]]));
+      x=to;
+    }
+  }
+  // An unfamiliar inventory remains on its server-provided plan and graph.
+  const source=new Map(plan.rooms.map(r=>[r.id,r]));
+  if (boxes.length!==source.size || boxes.some(([id])=>!source.has(id))) return plan;
+  const shapes=new Map(boxes.map(([id,x,y,x2,y2,dx,dy,vertices])=>{
+    const corners=vertices || [[x,y],[x2,y],[x2,y2],[x,y2]];
+    return [id,{...source.get(id),x,y,w:x2-x,h:y2-y,door:{x:dx,y:dy},corners,d:trace(corners)}];
+  }));
+  const rooms=plan.rooms.map(r=>shapes.get(r.id));
+  const route_nodes=[], route_edges=[], junctions=new Map();
+  const link=(a,b)=>{if(a!==b)route_edges.push({node_a:a,node_b:b});};
+  function junction([x,y]) {
+    const id=plan.key+'@'+x+','+y;
+    if (!junctions.has(id)) {
+      junctions.set(id,{id,x,y,kind:'corridor'});
+      route_nodes.push(junctions.get(id));
+    }
+    return id;
+  }
+  const approaches=rooms.map(r=>spec.branches?.[r.id] || [[r.door.x,360]]);
+  const spine=spec.spine || [...new Set(approaches.map(a=>a[0][0]))].sort((a,b)=>a-b).map(x=>[x,360]);
+  const chain=points=>points.map(junction).reduce((a,b)=>{link(a,b);return b;});
+  chain(spine);
+  const used=new Set();
+  rooms.forEach((room,i)=>{
+    const old=plan.route_nodes.find(n=>n.room_key===room.id);
+    const id=old?.id ?? plan.key+'/'+room.id;
+    used.add(id);
+    route_nodes.push({...old,id,kind:old?.kind || 'corridor',room_key:room.id,...room.door});
+    link(chain(approaches[i]),id);
+  });
+  // Keep unbound legacy waypoints as aliases on the closest corridor junction.
+  for(const node of plan.route_nodes) if(!used.has(node.id)){
+    const near=[...junctions.values()].sort((a,b)=>Math.abs(a.x-node.x)-Math.abs(b.x-node.x))[0];
+    route_nodes.push({...node,x:near.x,y:near.y});
+    link(near.id,node.id);
+  }
+  return {...plan,rooms,route_nodes,route_edges,partitions,
+    outline:spec.outline || trace([[left,top],[right,top],[right,bottom],[left,bottom]]),
+    hall:spec.hall || trace([[left,north],[right,north],[right,south],[left,south]])};
+}
+
+const cache=new WeakMap();
+export function geometry(plans) {
+  if (!Array.isArray(plans)) return plans;
+  if (!cache.has(plans)) cache.set(plans,plans.map(reconstruct));
+  return cache.get(plans);
+}

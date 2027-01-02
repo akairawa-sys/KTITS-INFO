@@ -5,9 +5,13 @@ import { useState } from './core.jsx';
 
 const Deck = memo(function Deck({ plan, mini, choose }) {
   const shape = <svg viewBox="0 0 1240 720" aria-hidden="true">
-    {plan.rooms.map(room => <rect key={room.id} x={room.x} y={room.y} width={room.w}
+    {plan.outline && <path d={plan.outline} fill="white" stroke="#528edb" strokeWidth="3" />}
+    {plan.partitions?.map(d=><path key={d} d={d} fill="#e1e9f2"/>)}
+    {plan.rooms.map(room => {
+      const Shape = room.d ? 'path' : 'rect';
+      return <Shape key={room.id} d={room.d} x={room.x} y={room.y} width={room.w}
       height={room.h} rx="4" fill={room.type === 'stairs' ? '#ffa62b' : room.type === 'aud' ? '#528edb' : '#9ad9e3'}
-      stroke="white" strokeWidth="4" />)}
+      stroke="white" strokeWidth="4" />; })}
   </svg>;
   return mini ? shape : <button onClick={() => choose(plan.key)}>{shape}<span>{plan.btn}</span></button>;
 });

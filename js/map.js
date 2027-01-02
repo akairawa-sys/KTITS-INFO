@@ -41,7 +41,14 @@
     const offset = new DOMPoint(0, height).matrixTransform(matrix.inverse());
     const front = [];
     const side = [];
-    for (const {x, y, w, h} of rooms) {
+    for (const {x, y, w, h, corners} of rooms) {
+      if (corners) {
+        corners.forEach(([a,b],i)=>{
+          const [u,v]=corners[(i+1)%corners.length];
+          if (v>b || u<a) (v>b ? side : front).push(`M${a} ${b}L${u} ${v}l${offset.x} ${offset.y}L${a+offset.x} ${b+offset.y}Z`);
+        });
+        continue;
+      }
       front.push(`M${x} ${y+h}h${w}l${offset.x} ${offset.y}h${-w}Z`);
       side.push(`M${x+w} ${y}v${h}l${offset.x} ${offset.y}v${-h}Z`);
     }
@@ -94,6 +101,7 @@
 
   function roomCenter(room) { return { x: room.x + room.w / 2, y: room.y + room.h / 2 }; }
   function entryPoint(room, from) {
+    if (room.door) return room.door;
     const cx = room.x + room.w / 2;
     const cy = room.y + room.h / 2;
     const dx = cx - from.x;
@@ -147,7 +155,7 @@
 
     let shown = lines.slice(0, 3);
     const joined = shown.join(' ');
-    if (room.w < 76 && joined.length > 3) {
+    if (room.w < 76 && joined.length > 3 && joined.length < 10) {
       const vSize = Math.round(Math.max(12, Math.min(18, (room.h - 14) / joined.length * 1.5)));
       const vertical = svgEl('text', {
         x: center.x, y: center.y,
@@ -162,7 +170,7 @@
     }
     if (room.h < 110 && shown.length > 2) shown = shown.slice(0, 2);
     const maxLen = Math.max(...shown.map(item => item.length));
-    const fontSize = Math.round(Math.max(11, Math.min(32, (room.w - 10) / maxLen * 1.5)));
+    const fontSize = Math.round(Math.max(11, Math.min(32, (room.h-4)/shown.length/1.3, (room.w - 10) / maxLen * 1.5)));
     const lineHeight = Math.round(fontSize * 1.25);
     const text = svgEl('text', {
       x: center.x,
@@ -431,6 +439,11 @@
         preserveAspectRatio: 'xMidYMid meet', 'aria-hidden': 'true'
       }));
     }
+    if (plan.outline) {
+      layers.walls.appendChild(svgEl('path',{d:plan.outline,class:'plan-wall'}));
+      layers.walls.appendChild(svgEl('path',{d:plan.hall,class:'plan-corridor'}));
+      for (const d of plan.partitions) layers.walls.appendChild(svgEl('path',{d,class:'plan-room__shape'}));
+    } else {
     const wall = svgEl('rect', { x: 20, y: 20, width: 1200, height: 680, rx: 6, class: 'plan-wall' });
     if (plan.underlay_path) wall.setAttribute('fill', 'none');
     layers.walls.appendChild(wall);
@@ -445,6 +458,7 @@
       layers.walls.appendChild(svgEl('rect', { x: 40, y: 310, width: 1160, height: 120, class: 'plan-corridor' }));
     }
 
+    }
     roomsForPlan(key).forEach(room => {
       const isSelected = selected && selected.plan === key && selected.room.id === room.id;
       const className = `plan-room${room.type === T.SERVICE ? ' plan-room--service' : ''}${room.type === T.STAIRS ? ' plan-room--stairs' : ''}${isSelected ? ' plan-room--selected' : ''}`;
@@ -453,7 +467,12 @@
         'aria-label': `${room.name}, ${plan.short}`,
         'aria-pressed': String(Boolean(isSelected))
       });
-      group.appendChild(svgEl('rect', { x: room.x, y: room.y, width: room.w, height: room.h, rx: 4, class: 'plan-room__shape' }));
+      group.appendChild(svgEl(room.d ? 'path' : 'rect', { ...(room.d ? {d:room.d} : {}), x: room.x, y: room.y, width: room.w, height: room.h, rx: 4, class: 'plan-room__shape' }));
+      if (room.door) {
+        const {x,y}=room.door;
+        const vertical=x===room.x || x===room.x+room.w;
+        group.appendChild(svgEl('path',{d:vertical ? `M${x} ${y-5}v10` : `M${x-5} ${y}h10`,stroke:'var(--color-map)','stroke-width':4}));
+      }
       const labelGroup = svgEl('g', { class: className, 'aria-hidden': 'true' });
       addLabel(labelGroup, room);
       layers.labels.appendChild(labelGroup);

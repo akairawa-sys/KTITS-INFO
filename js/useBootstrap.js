@@ -1,3 +1,4 @@
+import { geometry } from './geometry.mjs';
 import { useState, useEffect, useCallback, useRef, fetchBootstrap } from './core.jsx';
 
 const key = 'ktits:public:v1:' + location.pathname;
@@ -60,5 +61,5 @@ export function useBootstrap() {
       window.removeEventListener('online', load);
     };
   }, [attempt, load]);
-  return { data: snapshot?.data, time: snapshot?.time, error, load };
+  return { data: snapshot?.data && { ...snapshot.data, FLOOR_PLANS: geometry(snapshot.data.FLOOR_PLANS) }, time: snapshot?.time, error, load };
 }
