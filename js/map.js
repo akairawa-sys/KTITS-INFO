@@ -23,6 +23,21 @@
   let currentPlan = 'uk3';
   let selected = null;
   let route = null;
+  let depth = false;
+  let quality = 'low';
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Orthographic projection. Relief is symbolic, never used for routing.
+  function projectFloor(layers, rooms) {
+    const faces = [];
+    for (const {x, y, w, h} of rooms) {
+      faces.push(`M${x} ${y+h}h${w}l-4 14h${-w}Z M${x} ${y}v${h}l-4 14v${-h}Z`);
+    }
+    layers.depth.appendChild(svgEl('path', { d: faces.join(' '), fill: '#7196bf', 'pointer-events': 'none' }));
+    for (const layer of Object.values(layers)) {
+      layer.setAttribute('transform', 'translate(620 360) matrix(.89 0 -.22 .79 0 0) translate(-620 -360)');
+    }
+  }
   let view = { x: 0, y: 0, k: 1 };
   let drag = null;
   let suppressClickUntil = 0;
@@ -307,7 +322,7 @@
     });
 
     const layers = {};
-    ['underlay', 'walls', 'rooms', 'labels', 'route', 'overlay'].forEach(name => {
+    ['underlay', 'walls', 'depth', 'rooms', 'labels', 'route', 'overlay'].forEach(name => {
       layers[name] = svgEl('g', { id: `layer-${name}` });
       viewport.appendChild(layers[name]);
     });
@@ -358,6 +373,11 @@
       layers.rooms.appendChild(group);
     });
 
+    if (depth) projectFloor(layers, roomsForPlan(key));
+    if (resetView && !reduced() && quality === 'high') {
+      svg.getAnimations().forEach(animation => animation.cancel());
+      svg.animate([{ opacity: 0.45, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 230);
+    }
     drawRoute(key, layers.route);
     if (key === 'uk1') {
       const entranceNode = (plan.route_nodes || []).find(node => node.kind === 'entrance');
@@ -510,6 +530,16 @@
     M.onToast = options.onToast || (() => {});
 
     svg = $('#mapSvg');
+    quality = options.quality || (navigator.hardwareConcurrency >= 6 ? 'high' : 'low');
+    depth = quality === 'high';
+    root.dataset.quality = quality;
+    const toggle = $('#depth');
+    toggle.setAttribute('aria-pressed', String(depth));
+    listen(toggle, 'click', () => {
+      depth = !depth;
+      toggle.setAttribute('aria-pressed', String(depth));
+      drawFloor(currentPlan, true);
+    });
     viewport = $('#mapViewport');
     roomCard = $('#roomCard');
     searchInput = $('#mapSearch');
@@ -542,7 +572,7 @@
         root.querySelector('.autocomplete__item', searchDrop)?.focus();
       }
     });
-    searchDrop.addEventListener('keydown', event => {
+    listen(searchDrop, 'keydown', event => {
       const items = $$('.autocomplete__item', searchDrop);
       const index = items.indexOf(document.activeElement);
       if (event.key === 'ArrowDown') { event.preventDefault(); items[Math.min(index + 1, items.length - 1)]?.focus(); }
@@ -558,13 +588,28 @@
       event.preventDefault();
       zoomBy(event.deltaY < 0 ? 1.15 : 1 / 1.15, event.clientX, event.clientY);
     }, { passive: false });
+    const fingers = new Map();
+    const distance = () => {
+      const [a, b] = fingers.values();
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
     listen(svg, 'pointerdown', event => {
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       drag = { x: event.clientX, y: event.clientY, vx: view.x, vy: view.y, moved: false };
-      svg.setPointerCapture(event.pointerId);
+      event.target.setPointerCapture(event.pointerId);
       svg.classList.add('is-drag');
     });
     listen(svg, 'pointermove', event => {
-      if (!drag) return;
+      if (!drag || !fingers.has(event.pointerId)) return;
+      if (fingers.size === 2) {
+        const before = distance();
+        fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        const [a, b] = fingers.values();
+        if (before) zoomBy(distance() / before, (a.x+b.x)/2, (a.y+b.y)/2);
+        drag.moved = true;
+        return;
+      }
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       const rect = svg.getBoundingClientRect();
       const scale = Math.min(rect.width / 1240, rect.height / 720);
       if (Math.abs(event.clientX - drag.x) + Math.abs(event.clientY - drag.y) > 8) drag.moved = true;
@@ -572,7 +617,8 @@
       view.y = drag.vy + (event.clientY - drag.y) / scale;
       applyView();
     });
-    const endDrag = () => {
+    const endDrag = event => {
+      fingers.delete(event.pointerId);
       if (drag?.moved) suppressClickUntil = Date.now() + 180;
       drag = null;
       svg.classList.remove('is-drag');

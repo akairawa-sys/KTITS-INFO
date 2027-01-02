@@ -52,6 +52,7 @@ export function MapScreen() {
         </svg>
         <div className="map-zoom" aria-label="Управление масштабом карты">
           <div className="map-zoom__row">
+            <button id="depth" aria-label="Объёмный вид" aria-pressed="false">3D</button>
             <button id="zoomReset" aria-label="Сбросить масштаб"><Icon name="reset" /></button>
             <button id="zoomIn" aria-label="Приблизить"><Icon name="plus" /></button>
           </div>
