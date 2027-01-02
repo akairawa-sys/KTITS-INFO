@@ -1,5 +1,7 @@
 import { useContext, useEffect, useRef, Icon, DataContext, UIContext } from './core.jsx';
 
+import { terminal, quality } from './terminal.js';
+
 export function MapScreen() {
   const data = useContext(DataContext);
   const { navigate, toast } = useContext(UIContext);
@@ -8,6 +10,9 @@ export function MapScreen() {
   useEffect(() => {
     window.KioskMap.init({
       root: rootRef.current,
+      quality,
+      reverse: terminal.reverse,
+      origin: terminal.origin,
       floorPlans: data.FLOOR_PLANS,
       onNavigate: () => navigate('/map'),
       onToast: toast
@@ -17,7 +22,8 @@ export function MapScreen() {
       window.__kioskPendingRoom = null;
       window.KioskMap.goToRoom(pending);
     }
-  }, [data, navigate, toast]);
+    return () => window.KioskMap.destroy?.();
+  }, [data.FLOOR_PLANS, navigate, toast]);
 
   return (
     <section className="screen screen--map is-active" aria-labelledby="mapTitle" ref={rootRef}>
@@ -51,9 +57,11 @@ export function MapScreen() {
         </svg>
         <div className="map-zoom" aria-label="Управление масштабом карты">
           <div className="map-zoom__row">
+            <button id="depth" aria-label="Объёмный вид" aria-pressed="false">3D</button>
             <button id="zoomReset" aria-label="Сбросить масштаб"><Icon name="reset" /></button>
             <button id="zoomIn" aria-label="Приблизить"><Icon name="plus" /></button>
           </div>
+          <button id="tilt" aria-label="Изменить наклон карты">Угол</button>
           <button id="zoomOut" aria-label="Отдалить"><Icon name="minus" /></button>
         </div>
         <p className="map-hint" id="mapHint">Коснитесь помещения или потяните схему</p>

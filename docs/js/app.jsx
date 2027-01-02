@@ -1,8 +1,9 @@
+import { terminal, quality } from './terminal.js';
 import ReactDOM from 'react-dom/client';
 import {
   useState, useEffect, useRef, useCallback, useMemo,
   Icon, parseRoute, RouteContext, UIContext, DataContext,
-  fetchBootstrap, currentBell,
+  currentBell,
 } from './core.jsx';
 import { HomeScreen, BellsScreen, SocialScreen } from './screens-home.jsx';
 import { MapScreen } from './screens-map.jsx';
@@ -19,7 +20,7 @@ function KioskHeader({ now, data, enabled }) {
     <header className="kiosk-header">
       <div className="brand" aria-label="КТИТС-ИНФО">
         <div className="brand__logo-wrap">
-          <img src="assets/logo.png" alt="Логотип МЦК-КТИТС" className="brand__logo" />
+          <img src="assets/logo.png" alt="Логотип МЦК-КТИТС" className="brand__logo" onError={event => { event.currentTarget.parentElement.hidden = true; }} />
           {enabled && <SantaHat />}
         </div>
         <span className="brand__name">КТИТС-ИНФО</span>
@@ -42,7 +43,7 @@ function LoadingScreen({ error, onRetry }) {
         {error ? (
           <div className="boot-error">
             <h2>Не удалось загрузить данные</h2>
-            <p>Проверьте, что OpenServer запущен, MySQL доступен и файл KTITS-INFO.sql импортирован.</p>
+            <p>Киоск автоматически повторит подключение.</p>
             <button className="btn btn--primary btn--big" onClick={onRetry}>Повторить</button>
           </div>
         ) : (
@@ -56,9 +57,10 @@ function LoadingScreen({ error, onRetry }) {
   );
 }
 
+import { useBootstrap } from './useBootstrap.js';
+
 function App() {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
+  const { data, time, error, load } = useBootstrap();
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   const [now, setNow] = useState(() => new Date());
   const [toast, setToast] = useState(null);
@@ -70,18 +72,32 @@ function App() {
   const idleTimer = useRef(null);
   const countdownTimer = useRef(null);
 
-  const load = useCallback(() => {
-    setError(null);
-    fetchBootstrap().then(setData).catch(err => setError(err.message));
-  }, []);
-  useEffect(() => { load(); }, [load]);
   useEffect(() => {
     if (data && window.KioskMap) window.KioskMap.floorPlans = data.FLOOR_PLANS || [];
   }, [data]);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
+    let timer;
+    function tick() {
+      setNow(new Date());
+      timer = setTimeout(tick, 60000 - Date.now() % 60000);
+    }
+    tick();
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(toastTimer.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!terminal.id) return;
+    const enter = () => {
+      if (document.fullscreenEnabled && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    };
+    document.addEventListener('click', enter, { once: true });
+    return () => document.removeEventListener('click', enter);
   }, []);
 
   const navigate = useCallback((path) => {
@@ -137,16 +153,17 @@ function App() {
   }, []);
 
   const hideIdle = useCallback(() => {
-    setIdle({ visible: false, count: 10 });
+    setIdle(old => old.visible ? { visible: false, count: 10 } : old);
     clearInterval(countdownTimer.current);
   }, []);
   const startCountdown = useCallback(() => {
-    if (parseRoute(window.location.hash).name === 'home') return;
+    if (parseRoute(window.location.hash).name === 'home' && !document.querySelector('.dialog-overlay')) return;
     let count = 10;
     setIdle({ visible: true, count });
     countdownTimer.current = setInterval(() => {
       count -= 1;
       if (count <= 0) {
+        setDialog(null);
         hideIdle();
         navigate('/');
       } else {
@@ -157,7 +174,7 @@ function App() {
   const resetIdle = useCallback(() => {
     clearTimeout(idleTimer.current);
     hideIdle();
-    idleTimer.current = setTimeout(startCountdown, 90000);
+    idleTimer.current = setTimeout(startCountdown, Math.max(15, terminal.idleSeconds || 90) * 1000);
   }, [hideIdle, startCountdown]);
   useEffect(() => {
     ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(type => {
@@ -193,14 +210,14 @@ function App() {
   if (error && !data) return <LoadingScreen error={error} onRetry={load} />;
 
   const fullScreens = route.name === 'map' || route.name === 'teachers';
-  const enabled = data.META?.new_year_enabled === '1';
+  const enabled = terminal.seasonal && data.META?.new_year_enabled === '1';
 
   return (
     <DataContext.Provider value={data}>
       <UIContext.Provider value={ui}>
         <RouteContext.Provider value={routeValue}>
           <div className="stage">
-            <div className="kiosk" id="kiosk" ref={kioskRef} data-theme={enabled ? 'new-year' : undefined}>
+            <div className="kiosk" id="kiosk" data-terminal={terminal.id} data-quality={quality} ref={kioskRef} data-theme={enabled ? 'new-year' : undefined}>
               <NewYearDecor enabled={enabled} />
               {!fullScreens && <KioskHeader now={now} data={data} enabled={enabled} />}
               <main className={fullScreens ? 'screens screens--full' : 'screens'}>
@@ -234,6 +251,7 @@ function App() {
                   </button>
                 </div>
               )}
+              {error && <button className="toast connection-warning" onClick={load}>{error} · Данные на {new Date(time).toLocaleString("ru-RU")} · Повторить</button>}
               {toast && <div className="toast" role="status">{toast}</div>}
             </div>
           </div>

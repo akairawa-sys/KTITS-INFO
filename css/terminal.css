@@ -48,3 +48,16 @@
 .kiosk .boot-error, .kiosk .boot-loader { max-width: 90%; text-align: center; }
 
 .kiosk[data-quality=low] .new-year-snowflake { animation: none; }
+
+.kiosk .room-card__route { color: #854000; }
+.kiosk #tour { min-height: 44px; margin-top: 8px; }
+.kiosk[data-layout=phone] #tour { font-size: 15px; padding: 6px 12px; }
+.kiosk[data-layout=phone] .room-card__name { font-size: 16px; }
+.kiosk[data-layout=phone] .room-card__num { font-size: 24px; }
+.kiosk[data-layout=phone] .room-card__buttons { margin-top: 7px; }
+.kiosk[data-layout=phone] .room-card__route { margin-top: 7px; }
+
+#tilt { font-size: 15px; font-weight: 800; }
+#tilt[hidden] { display: none; }
+.map-area .plan-room--selected :is(.plan-room__label, .plan-room__sub) { fill: #562800; }
+.map-area .plan-room--selected .plan-room__icon { color: #562800; stroke: currentColor; }

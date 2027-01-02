@@ -61,6 +61,7 @@ export function MapScreen() {
             <button id="zoomReset" aria-label="Сбросить масштаб"><Icon name="reset" /></button>
             <button id="zoomIn" aria-label="Приблизить"><Icon name="plus" /></button>
           </div>
+          <button id="tilt" aria-label="Изменить наклон карты">Угол</button>
           <button id="zoomOut" aria-label="Отдалить"><Icon name="minus" /></button>
         </div>
         <p className="map-hint" id="mapHint">Коснитесь помещения или потяните схему</p>

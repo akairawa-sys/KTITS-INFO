@@ -34,10 +34,14 @@ export const useParams = () => useContext(RouteContext).params;
 export const UIContext = React.createContext({ toast: () => {}, openDialog: () => {}, closeDialog: () => {}, navigate: () => {} });
 export const DataContext = React.createContext(null);
 
-export async function fetchBootstrap() {
-  const response = await fetch('api/index.php?action=bootstrap', { headers: { Accept: 'application/json' } });
+export async function fetchBootstrap(signal) {
+  const response = await fetch('api/index.php?action=bootstrap', { signal, cache: 'no-store', headers: { Accept: 'application/json' } });
   const data = await response.json();
   if (!response.ok || !data.ok) throw new Error(data.error || 'Ошибка загрузки данных');
+  if (!Array.isArray(data.FLOOR_PLANS) || !Array.isArray(data.SCHEDULE_FULL?.lessons)
+    || !Array.isArray(data.BELLS_WEEK) || !Array.isArray(data.BELLS_SAT)) {
+    throw new Error('Неполный ответ сервера');
+  }
   return data;
 }
 

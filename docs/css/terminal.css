@@ -1,0 +1,63 @@
+/* Shared kiosk tokens. Layout breakpoints stay in base and pages. */
+.kiosk {
+  --color-text: #112848;
+  --color-muted: #48617e;
+  --color-accent: #1056b9;
+  --color-accent-hover: #083f93;
+  --color-accent-soft: #e5f1ff;
+  --color-border: #c3d6e8;
+  --color-panel: #f3f7fc;
+  --color-map: #e9f1fb;
+  --gradient-accent: linear-gradient(118deg, #123878, #075aaa 70%, #006b88);
+  --card-radius: 22px;
+  --shadow-card: 0 5px 16px #163a6610;
+  background: var(--color-panel);
+}
+.kiosk .kiosk-header { border-color: #d3e2ef; }
+.kiosk .home-intro h1 { color: var(--color-text); background: none; letter-spacing: -.042em; }
+.home-intro p { color: var(--color-muted); max-width: 40em; }
+.home-tiles .tile { border-width: 1px; }
+.home-tiles .tile--accent {
+  background: radial-gradient(ellipse at 98% 140%, #00868e, transparent 56%), var(--gradient-accent);
+  box-shadow: 0 8px 20px #0f467432;
+}
+.tile--accent .tile__icon { transform: rotate(-6deg); }
+.kiosk .tile:active { transform: scale(.97); }
+.kiosk :is(.btn, .floor-button, .field, .tile) { touch-action: manipulation; }
+.kiosk :focus-visible { outline: 4px solid #d96800; outline-offset: 3px; }
+.kiosk .map-area {
+  background: radial-gradient(#a9c5e0 1px, transparent 1.5px) 0 0 / 26px 26px, var(--color-map);
+}
+.map-area .plan-room--selected .plan-room__shape { fill: #ffe294; stroke: #aa4600; stroke-width: 5; }
+.map-area .plan-route { stroke: #dc4500; stroke-width: 9; }
+.map-area .plan-you { fill: #006a59; stroke: white; stroke-width: 4; }
+.map-area .plan-you-label { fill: #004e41; paint-order: stroke; stroke: white; stroke-width: 5; }
+.kiosk .connection-warning {
+  pointer-events: auto;
+  background: #803700;
+  max-width: 90%;
+  white-space: normal;
+  min-height: 48px;
+}
+.kiosk .brand__logo-wrap[hidden] { display: none; }
+.kiosk[data-layout=phone] { --card-radius: 14px; }
+.kiosk[data-layout=phone] .map-zoom__row { gap: 5px; }
+.kiosk .room-card__buttons { flex-wrap: wrap; }
+.kiosk .room-card { overflow-y: auto; }
+.kiosk .map-zoom button { min-width: 44px; min-height: 44px; }
+.kiosk .boot-error, .kiosk .boot-loader { max-width: 90%; text-align: center; }
+
+.kiosk[data-quality=low] .new-year-snowflake { animation: none; }
+
+.kiosk .room-card__route { color: #854000; }
+.kiosk #tour { min-height: 44px; margin-top: 8px; }
+.kiosk[data-layout=phone] #tour { font-size: 15px; padding: 6px 12px; }
+.kiosk[data-layout=phone] .room-card__name { font-size: 16px; }
+.kiosk[data-layout=phone] .room-card__num { font-size: 24px; }
+.kiosk[data-layout=phone] .room-card__buttons { margin-top: 7px; }
+.kiosk[data-layout=phone] .room-card__route { margin-top: 7px; }
+
+#tilt { font-size: 15px; font-weight: 800; }
+#tilt[hidden] { display: none; }
+.map-area .plan-room--selected :is(.plan-room__label, .plan-room__sub) { fill: #562800; }
+.map-area .plan-room--selected .plan-room__icon { color: #562800; stroke: currentColor; }

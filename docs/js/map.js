@@ -23,6 +23,35 @@
   let currentPlan = 'uk3';
   let selected = null;
   let route = null;
+  let depth = false;
+  let quality = 'low';
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Project plan-space boxes with a symbolic height. No GPU loop while idle.
+  let pitch = 38;
+  function projectFloor(layers, rooms) {
+    const angle = pitch * Math.PI / 180;
+    const yaw = 0.115;
+    const scale = 0.925;
+    const cos = Math.cos(yaw) * scale;
+    const sin = Math.sin(yaw) * scale;
+    const tilt = Math.cos(angle);
+    const matrix = new DOMMatrix([cos, sin * tilt, -sin, cos * tilt, 0, 0]);
+    const height = 28 * Math.sin(angle) * scale;
+    const offset = new DOMPoint(0, height).matrixTransform(matrix.inverse());
+    const front = [];
+    const side = [];
+    for (const {x, y, w, h} of rooms) {
+      front.push(`M${x} ${y+h}h${w}l${offset.x} ${offset.y}h${-w}Z`);
+      side.push(`M${x+w} ${y}v${h}l${offset.x} ${offset.y}v${-h}Z`);
+    }
+    for (const [parts, fill] of [[front, '#87a8c9'], [side, '#486d99']]) {
+      layers.depth.appendChild(svgEl('path', { d: parts.join(' '), fill, 'pointer-events': 'none' }));
+    }
+    for (const layer of Object.values(layers)) {
+      layer.setAttribute('transform', `translate(620 360) ${matrix} translate(-620 -360)`);
+    }
+  }
   let view = { x: 0, y: 0, k: 1 };
   let drag = null;
   let suppressClickUntil = 0;
@@ -163,27 +192,86 @@
     };
     M.floorPlans.forEach(plan => (plan.route_edges || []).forEach(edge => connect(edge.node_a, edge.node_b)));
 
-    [false, true].forEach(lk => {
-      const floors = M.floorPlans.filter(plan => isLk(plan.key) === lk)
-        .map(plan => ({ key: plan.key, nodes: (plan.route_nodes || []).filter(node => node.kind === 'stairs') }))
-        .filter(item => item.nodes.length);
-      for (let index = 1; index < floors.length; index += 1) {
-        floors[index - 1].nodes.forEach(a => {
-          const nearest = floors[index].nodes.slice().sort((left, right) =>
-            ((left.x - a.x) ** 2 + (left.y - a.y) ** 2) - ((right.x - a.x) ** 2 + (right.y - a.y) ** 2)
-          )[0];
-          if (nearest) connect(a.id, nearest.id);
-        });
+    // Named landings retain the original graph even when rows are reordered.
+    const landing = (plan, kind, key) => {
+      const matches = [...nodes.values()].filter(n =>
+        n.plan === plan && n.kind === kind && n.room_key === key);
+      return matches.length === 1 ? matches[0].id : null;
+    };
+    for (const chain of M.connections) {
+      let last = null;
+      for (const stop of chain) {
+        const id = landing(...stop);
+        if (last !== null && id !== null) connect(last, id);
+        last = id;
       }
-    });
-    const passages = [];
-    M.floorPlans.forEach(plan => (plan.route_nodes || [])
-      .filter(node => node.kind === 'passage')
-      .forEach(node => passages.push(node.id)));
-    for (let index = 1; index < passages.length; index += 1) {
-      connect(passages[index - 1], passages[index]);
     }
     return { nodes, adjacent };
+  }
+
+  M.connections = [
+    ['uk1', 'uk2', 'uk3', 'uk4'].map(key => [key, 'stairs', 'stairs-w']),
+    [['uk3', 'stairs', 'stairs-e'], ['uk4', 'stairs', 'stairs-e']],
+    [['lk1', 'stairs', 'stairs-w'], ['lk2', 'stairs', 'stairs-e'], ['lk3', 'stairs', 'stairs-e']],
+    [['uk1', 'passage', 'pass-lk'], ['lk1s', 'passage', 'pass-uk'], ['lk1', 'passage', 'pass-uk']]
+  ];
+  let reverse = false;
+  let origin;
+  M.routeTo = function (plans, start, plan, room) {
+    const saved = [M.floorPlans, origin, graphCache];
+    try {
+      M.floorPlans = plans;
+      origin = start;
+      graphCache = null;
+      return buildRoute(plan, room);
+    } finally {
+      [M.floorPlans, origin, graphCache] = saved;
+    }
+  };
+  let graphCache;
+  function routeGraph() {
+    if (!graphCache) graphCache = makeRouteGraph();
+    return graphCache;
+  }
+
+  function startNode() {
+    const matches = [...routeGraph().nodes.values()].filter(n =>
+      n.plan === origin.plan && n.kind === origin.kind && n.room_key === origin.key);
+    return matches.length === 1 ? matches[0] : null;
+  }
+
+  let frame;
+  function stopTour() {
+    cancelAnimationFrame(frame);
+    frame = null;
+  }
+
+  function followRoute() {
+    stopTour();
+    if (!route?.path.length) return;
+    const points = route.path.map(id => routeGraph().nodes.get(id));
+    const started = performance.now();
+    function move(now) {
+      const position = Math.min(points.length - 1, (now - started) / 700);
+      const index = Math.floor(position);
+      const from = points[index];
+      const next = points[index + 1];
+      const to = next?.plan === from.plan ? next : from;
+      if (currentPlan !== from.plan) {
+        drawFloor(from.plan, true);
+        renderRoomCard();
+      }
+      const fraction = position - index;
+      const focus = new DOMPoint(from.x + (to.x-from.x)*fraction, from.y + (to.y-from.y)*fraction);
+      const layer = $('#layer-route');
+      const projected = focus.matrixTransform(viewport.getCTM().inverse().multiply(layer.getCTM()));
+      const k = 1.65;
+      view = { x: 620 - projected.x*k, y: 360 - projected.y*k, k };
+      applyView();
+      if (next) frame = requestAnimationFrame(move);
+      else frame = null;
+    }
+    frame = requestAnimationFrame(move);
   }
 
   function nearestRoomNode(planKey, room, nodes) {
@@ -199,7 +287,7 @@
   }
 
   function routeSteps(path, nodes, room) {
-    const steps = ['Вход'];
+    const steps = [origin.label];
     for (let index = 1; index < path.length; index += 1) {
       const from = nodes.get(path[index - 1]);
       const to = nodes.get(path[index]);
@@ -208,6 +296,7 @@
         const label = from.room_key === 'stairs-w' || to.room_key === 'stairs-w' ? 'главная лестница' : 'лестница';
         if (!steps.includes(label)) steps.push(label);
       }
+      if (from.kind === 'passage' && !steps.includes('Тёплый переход')) steps.push('Тёплый переход');
       const targetPlan = planByKey(to.plan);
       steps.push(/^\d/.test(targetPlan.btn) ? `${targetPlan.btn.charAt(0)} этаж${isLk(to.plan) ? ' ЛК' : ''}` : targetPlan.btn);
     }
@@ -221,8 +310,8 @@
     if (!targetPlan || !(targetPlan.route_nodes || []).length) {
       return { ...base, error: 'Маршрутная сеть этажа пока не настроена' };
     }
-    const graph = makeRouteGraph();
-    const start = Array.from(graph.nodes.values()).find(node => node.plan === 'uk1' && node.kind === 'entrance');
+    const graph = routeGraph();
+    const start = startNode();
     const target = nearestRoomNode(planKey, room, graph.nodes);
     if (!start || !target) return { ...base, error: 'Маршрутная сеть этажа пока не настроена' };
 
@@ -245,13 +334,13 @@
     return {
       ...base, path,
       floorKeys: Array.from(new Set(path.map(id => graph.nodes.get(id).plan))),
-      steps: routeSteps(path, graph.nodes, room)
+      steps: routeSteps(path, graph.nodes, room) + (target.room_key === room.id ? '' : ' · До ближайшей точки на плане')
     };
   }
 
   function drawRoute(key, layer) {
     if (!route || route.error || !route.path.length) return;
-    const graph = makeRouteGraph();
+    const graph = routeGraph();
     let points = [];
     const flush = () => {
       if (points.length > 1) {
@@ -296,6 +385,7 @@
     const corpusChanged = corpusOf(key) !== corpusOf(currentPlan);
     currentPlan = key;
     if (corpusChanged) renderFloorButtons();
+    if (selected && route && resetView) renderRoomCard();
     if (resetView) view = { x: 0, y: 0, k: 1 };
     viewport.innerHTML = '';
     const plan = planByKey(key);
@@ -307,7 +397,7 @@
     });
 
     const layers = {};
-    ['underlay', 'walls', 'rooms', 'labels', 'route', 'overlay'].forEach(name => {
+    ['underlay', 'walls', 'depth', 'rooms', 'labels', 'route', 'overlay'].forEach(name => {
       layers[name] = svgEl('g', { id: `layer-${name}` });
       viewport.appendChild(layers[name]);
     });
@@ -358,14 +448,27 @@
       layers.rooms.appendChild(group);
     });
 
+    if (depth) projectFloor(layers, roomsForPlan(key));
+    if (reverse) {
+      for (const layer of Object.values(layers)) {
+        layer.setAttribute('transform', 'rotate(180 620 360) ' + (layer.getAttribute('transform') || ''));
+      }
+      [...layers.labels.children].forEach((label, index) => {
+        const center = roomCenter(roomsForPlan(key)[index]);
+        label.setAttribute('transform', `rotate(180 ${center.x} ${center.y})`);
+      });
+    }
+    if (resetView && !reduced() && quality === 'high') {
+      svg.getAnimations().forEach(animation => animation.cancel());
+      svg.animate([{ opacity: 0.45, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 230);
+    }
     drawRoute(key, layers.route);
-    if (key === 'uk1') {
-      const entranceNode = (plan.route_nodes || []).find(node => node.kind === 'entrance');
-      const entranceRoom = roomsForPlan(key).find(room => room.id === 'entrance');
-      const point = entranceNode || (entranceRoom ? roomCenter(entranceRoom) : null);
+    if (key === origin.plan) {
+      const point = startNode();
       if (point) {
         layers.overlay.appendChild(svgEl('circle', { cx: point.x, cy: point.y, r: 14, class: 'plan-you' }));
         const label = svgEl('text', { x: point.x, y: point.y + 37, class: 'plan-you-label' });
+        if (reverse) label.setAttribute('transform', `rotate(180 ${point.x} ${point.y+37})`);
         label.textContent = 'ВЫ ЗДЕСЬ';
         layers.overlay.appendChild(label);
       }
@@ -387,6 +490,7 @@
       routeHtml = `<p class="room-card__route">${escapeHtml(route.error)}</p>`;
     } else if (routeMatches) {
       routeHtml = `<p class="room-card__route">${escapeHtml(route.steps)}</p>`;
+      if (!reduced()) routeHtml += '<button class="btn btn--ghost" id="tour">Показать путь</button>';
       if (route.floorKeys.length > 1) {
         routeHtml += '<div class="room-card__buttons">' + route.floorKeys.map(key => {
           const floor = planByKey(key);
@@ -399,16 +503,20 @@
       <div class="room-card__name">${escapeHtml(room.name)}</div>
       <div class="room-card__type">${type} · ${escapeHtml(planData.short)}</div>
       <div class="room-card__buttons">
-        <button class="btn btn--primary" id="routeButton">Маршрут от входа</button>
+        <button class="btn btn--primary" id="routeButton">Проложить маршрут</button>
         <button class="btn btn--ghost" id="clearRoomButton">Сбросить</button>
       </div>
       ${routeHtml}`;
     $('#routeButton').addEventListener('click', () => {
       route = buildRoute(plan, room);
+      if (!route.error && root.closest('[data-layout=phone]')) {
+        requestAnimationFrame(() => root?.querySelector('#tour')?.scrollIntoView({ block: 'nearest' }));
+      }
       drawFloor(currentPlan);
       renderRoomCard();
-      M.onToast(route.error || 'Маршрут построен от главного входа');
+      M.onToast(route.error || 'Маршрут построен');
     });
+    $('#tour')?.addEventListener('click', followRoute);
     $('#clearRoomButton').addEventListener('click', clearRoom);
     Array.from(roomCard.querySelectorAll('[data-route-floor]')).forEach(button => {
       button.addEventListener('click', () => {
@@ -491,13 +599,49 @@
     applyView();
   }
 
+  M.destroy = function () {
+    stopTour();
+    graphCache = null;
+    listeners?.abort();
+    listeners = null;
+    root = svg = viewport = roomCard = searchInput = searchDrop = null;
+    drag = selected = route = null;
+  };
+
+  let listeners;
   M.init = function (options) {
+    M.destroy();
+    listeners = new AbortController();
+    const listen = (element, type, fn, options) =>
+      element.addEventListener(type, fn, { ...options, signal: listeners.signal });
     root = options.root;
+    reverse = Boolean(options.reverse);
+    origin = options.origin || { plan: 'uk1', kind: 'entrance', key: 'entrance', label: 'Главный вход' };
+    currentPlan = origin.plan;
+    for (const event of ['pointerdown', 'keydown', 'wheel']) listen(root, event, stopTour, { capture: true });
     M.floorPlans = options.floorPlans || [];
     M.onNavigate = options.onNavigate || (() => {});
     M.onToast = options.onToast || (() => {});
 
     svg = $('#mapSvg');
+    quality = options.quality || (navigator.hardwareConcurrency >= 6 ? 'high' : 'low');
+    depth = quality === 'high';
+    root.dataset.quality = quality;
+    const tilt = $('#tilt');
+    pitch = 38;
+    tilt.hidden = !depth;
+    listen(tilt, 'click', () => {
+      pitch = pitch === 38 ? 55 : pitch === 55 ? 24 : 38;
+      drawFloor(currentPlan);
+    });
+    const toggle = $('#depth');
+    toggle.setAttribute('aria-pressed', String(depth));
+    listen(toggle, 'click', () => {
+      depth = !depth;
+      tilt.hidden = !depth;
+      toggle.setAttribute('aria-pressed', String(depth));
+      drawFloor(currentPlan, true);
+    });
     viewport = $('#mapViewport');
     roomCard = $('#roomCard');
     searchInput = $('#mapSearch');
@@ -521,38 +665,53 @@
       });
     }
     renderFloorButtons();
-    searchInput.addEventListener('input', renderSearch);
-    searchInput.addEventListener('focus', () => { if (searchInput.value) renderSearch(); });
-    searchInput.addEventListener('keydown', event => {
+    listen(searchInput, 'input', renderSearch);
+    listen(searchInput, 'focus', () => { if (searchInput.value) renderSearch(); });
+    listen(searchInput, 'keydown', event => {
       if (event.key === 'Escape') closeSearch();
       if (event.key === 'ArrowDown' && !searchDrop.hidden) {
         event.preventDefault();
         root.querySelector('.autocomplete__item', searchDrop)?.focus();
       }
     });
-    searchDrop.addEventListener('keydown', event => {
+    listen(searchDrop, 'keydown', event => {
       const items = $$('.autocomplete__item', searchDrop);
       const index = items.indexOf(document.activeElement);
       if (event.key === 'ArrowDown') { event.preventDefault(); items[Math.min(index + 1, items.length - 1)]?.focus(); }
       if (event.key === 'ArrowUp') { event.preventDefault(); index <= 0 ? searchInput.focus() : items[index - 1]?.focus(); }
       if (event.key === 'Escape') { closeSearch(); searchInput.focus(); }
     });
-    document.addEventListener('click', event => { if (!event.target.closest('.map-search-wrap') && !event.target.closest('.vkb')) closeSearch(); });
+    listen(document, 'click', event => { if (!event.target.closest('.map-search-wrap') && !event.target.closest('.vkb')) closeSearch(); });
 
-    $('#zoomIn').addEventListener('click', () => zoomBy(1.35));
-    $('#zoomOut').addEventListener('click', () => zoomBy(1 / 1.35));
-    $('#zoomReset').addEventListener('click', () => { view = { x: 0, y: 0, k: 1 }; applyView(); });
-    svg.addEventListener('wheel', event => {
+    listen($('#zoomIn'), 'click', () => zoomBy(1.35));
+    listen($('#zoomOut'), 'click', () => zoomBy(1 / 1.35));
+    listen($('#zoomReset'), 'click', () => { view = { x: 0, y: 0, k: 1 }; applyView(); });
+    listen(svg, 'wheel', event => {
       event.preventDefault();
       zoomBy(event.deltaY < 0 ? 1.15 : 1 / 1.15, event.clientX, event.clientY);
     }, { passive: false });
-    svg.addEventListener('pointerdown', event => {
+    const fingers = new Map();
+    const distance = () => {
+      const [a, b] = fingers.values();
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    listen(svg, 'pointerdown', event => {
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       drag = { x: event.clientX, y: event.clientY, vx: view.x, vy: view.y, moved: false };
-      svg.setPointerCapture(event.pointerId);
+      event.target.setPointerCapture(event.pointerId);
       svg.classList.add('is-drag');
     });
-    svg.addEventListener('pointermove', event => {
-      if (!drag) return;
+    listen(svg, 'pointermove', event => {
+      if (!drag || !fingers.has(event.pointerId)) return;
+      if (fingers.size === 2) {
+        const before = distance();
+        fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        const [a, b] = fingers.values();
+        if (before) zoomBy(distance() / before, (a.x+b.x)/2, (a.y+b.y)/2);
+        drag.moved = true;
+        return;
+      }
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       const rect = svg.getBoundingClientRect();
       const scale = Math.min(rect.width / 1240, rect.height / 720);
       if (Math.abs(event.clientX - drag.x) + Math.abs(event.clientY - drag.y) > 8) drag.moved = true;
@@ -560,16 +719,18 @@
       view.y = drag.vy + (event.clientY - drag.y) / scale;
       applyView();
     });
-    const endDrag = () => {
+    const endDrag = event => {
+      fingers.delete(event.pointerId);
       if (drag?.moved) suppressClickUntil = Date.now() + 180;
       drag = null;
       svg.classList.remove('is-drag');
     };
-    svg.addEventListener('pointerup', endDrag);
-    svg.addEventListener('pointercancel', endDrag);
+    listen(svg, 'pointerup', endDrag);
+    listen(svg, 'pointercancel', endDrag);
 
     if (!planByKey(currentPlan) && M.floorPlans.length) currentPlan = M.floorPlans[0].key;
-    drawFloor(currentPlan, true);
+    if (M.floorPlans.length) drawFloor(currentPlan, true);
+    else $('#mapPlanTitle').textContent = 'Планы временно недоступны';
     renderRoomCard();
   };
 })();

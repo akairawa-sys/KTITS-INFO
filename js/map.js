@@ -27,15 +27,29 @@
   let quality = 'low';
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Orthographic projection. Relief is symbolic, never used for routing.
+  // Project plan-space boxes with a symbolic height. No GPU loop while idle.
+  let pitch = 38;
   function projectFloor(layers, rooms) {
-    const faces = [];
+    const angle = pitch * Math.PI / 180;
+    const yaw = 0.115;
+    const scale = 0.925;
+    const cos = Math.cos(yaw) * scale;
+    const sin = Math.sin(yaw) * scale;
+    const tilt = Math.cos(angle);
+    const matrix = new DOMMatrix([cos, sin * tilt, -sin, cos * tilt, 0, 0]);
+    const height = 28 * Math.sin(angle) * scale;
+    const offset = new DOMPoint(0, height).matrixTransform(matrix.inverse());
+    const front = [];
+    const side = [];
     for (const {x, y, w, h} of rooms) {
-      faces.push(`M${x} ${y+h}h${w}l-4 14h${-w}Z M${x} ${y}v${h}l-4 14v${-h}Z`);
+      front.push(`M${x} ${y+h}h${w}l${offset.x} ${offset.y}h${-w}Z`);
+      side.push(`M${x+w} ${y}v${h}l${offset.x} ${offset.y}v${-h}Z`);
     }
-    layers.depth.appendChild(svgEl('path', { d: faces.join(' '), fill: '#7196bf', 'pointer-events': 'none' }));
+    for (const [parts, fill] of [[front, '#87a8c9'], [side, '#486d99']]) {
+      layers.depth.appendChild(svgEl('path', { d: parts.join(' '), fill, 'pointer-events': 'none' }));
+    }
     for (const layer of Object.values(layers)) {
-      layer.setAttribute('transform', 'translate(620 360) matrix(.89 0 -.22 .79 0 0) translate(-620 -360)');
+      layer.setAttribute('transform', `translate(620 360) ${matrix} translate(-620 -360)`);
     }
   }
   let view = { x: 0, y: 0, k: 1 };
@@ -203,6 +217,17 @@
   ];
   let reverse = false;
   let origin;
+  M.routeTo = function (plans, start, plan, room) {
+    const saved = [M.floorPlans, origin, graphCache];
+    try {
+      M.floorPlans = plans;
+      origin = start;
+      graphCache = null;
+      return buildRoute(plan, room);
+    } finally {
+      [M.floorPlans, origin, graphCache] = saved;
+    }
+  };
   let graphCache;
   function routeGraph() {
     if (!graphCache) graphCache = makeRouteGraph();
@@ -360,6 +385,7 @@
     const corpusChanged = corpusOf(key) !== corpusOf(currentPlan);
     currentPlan = key;
     if (corpusChanged) renderFloorButtons();
+    if (selected && route && resetView) renderRoomCard();
     if (resetView) view = { x: 0, y: 0, k: 1 };
     viewport.innerHTML = '';
     const plan = planByKey(key);
@@ -483,6 +509,9 @@
       ${routeHtml}`;
     $('#routeButton').addEventListener('click', () => {
       route = buildRoute(plan, room);
+      if (!route.error && root.closest('[data-layout=phone]')) {
+        requestAnimationFrame(() => root?.querySelector('#tour')?.scrollIntoView({ block: 'nearest' }));
+      }
       drawFloor(currentPlan);
       renderRoomCard();
       M.onToast(route.error || 'Маршрут построен');
@@ -598,10 +627,18 @@
     quality = options.quality || (navigator.hardwareConcurrency >= 6 ? 'high' : 'low');
     depth = quality === 'high';
     root.dataset.quality = quality;
+    const tilt = $('#tilt');
+    pitch = 38;
+    tilt.hidden = !depth;
+    listen(tilt, 'click', () => {
+      pitch = pitch === 38 ? 55 : pitch === 55 ? 24 : 38;
+      drawFloor(currentPlan);
+    });
     const toggle = $('#depth');
     toggle.setAttribute('aria-pressed', String(depth));
     listen(toggle, 'click', () => {
       depth = !depth;
+      tilt.hidden = !depth;
       toggle.setAttribute('aria-pressed', String(depth));
       drawFloor(currentPlan, true);
     });

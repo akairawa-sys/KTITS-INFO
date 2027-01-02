@@ -1107,3 +1107,10 @@ button.room-link:hover { border-color: var(--color-accent); background: var(--co
   text-align: center;
   pointer-events: none;
 }
+
+#depth { font-size: 21px; font-weight: 800; }
+#depth[aria-pressed=true] { background: #114ec0; color: white; }
+[data-quality=low] .plan-route { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .kiosk *, .kiosk *::before, .kiosk *::after { animation: none !important; transition: none !important; }
+}
