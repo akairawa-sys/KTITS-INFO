@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Preview } from './building.jsx';
-import { bellState } from './calendar.mjs';
+import { bellState, schoolDay } from './calendar.mjs';
 import { terminal } from './terminal.js';
 import { useContext, Icon, UIContext, DataContext, toMin } from './core.jsx';
 
@@ -126,7 +126,7 @@ export function SocialScreen() {
 }
 
 function BellTable({ id, caption, data, saturday, now }) {
-  const today = now.getDay();
+  const today = schoolDay(now, window.KTITS_CALENDAR).day + 1;
   const minutes = now.getHours() * 60 + now.getMinutes();
   const applicable = saturday ? today === 6 : today >= 1 && today <= 5;
   return (

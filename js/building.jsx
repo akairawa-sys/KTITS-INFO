@@ -1,3 +1,4 @@
+import { quality } from './terminal.js';
 import { memo } from 'react';
 import { useState } from './core.jsx';
 
@@ -39,5 +40,5 @@ export function Building({ plans, mini = false, choose }) {
 }
 
 export function Preview({plans}) {
-  return <Building plans={plans} mini/>;
+  return <Building plans={quality === 'low' ? plans.slice(0, 3) : plans} mini/>;
 }

@@ -44,15 +44,3 @@ export async function fetchBootstrap(signal) {
   }
   return data;
 }
-
-export function currentBell(now, bellsWeek, bellsSat) {
-  const day = now.getDay();
-  if (day === 0) return 'Выходной';
-  const table = day === 6 ? bellsSat : bellsWeek;
-  const minutes = now.getHours() * 60 + now.getMinutes();
-  for (const bell of table) {
-    if (minutes >= toMin(bell.start) && minutes < toMin(bell.end)) return `${bell.n} пара`;
-    if (minutes < toMin(bell.start)) return `до ${bell.start}`;
-  }
-  return 'Занятия окончены';
-}

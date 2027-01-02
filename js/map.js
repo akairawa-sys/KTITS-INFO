@@ -390,7 +390,8 @@
       const button = document.createElement('button');
       button.className = 'floor-button';
       button.dataset.floor = plan.key;
-      button.textContent = /^\d/.test(plan.btn) ? `${plan.btn.charAt(0)} этаж` : plan.btn;
+      button.textContent = plan.btn;
+      button.setAttribute('aria-label', plan.short);
       button.setAttribute('aria-pressed', String(plan.key === currentPlan));
       if (plan.key === currentPlan) button.classList.add('is-on');
       button.addEventListener('click', () => { drawFloor(plan.key, true); });
